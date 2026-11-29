@@ -1,5 +1,8 @@
+import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
+import 'package:archive/archive.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
@@ -72,28 +75,54 @@ class _ImportExportPageState extends State<ImportExportPage> {
       _result = null;
     });
     try {
-      final dir = await FilePicker.platform.getDirectoryPath(
-        dialogTitle: 'Choose a folder to export notes into',
-      );
-      if (dir == null) {
+      // Android's scoped storage blocks dart:io writes into most folders the
+      // directory picker hands back (EPERM), so there we save one .zip
+      // through the system file dialog instead.
+      final zip = Platform.isAndroid;
+      final dir = zip
+          ? null
+          : await FilePicker.platform.getDirectoryPath(
+              dialogTitle: 'Choose a folder to export notes into',
+            );
+      if (!zip && dir == null) {
         setState(() => _busy = false);
         return;
       }
       final notes = await widget.repo.getAllForExport();
+      final files = <String, List<int>>{};
       final usedNames = <String>{};
       for (final note in notes) {
         // Folders become subdirectories; the front matter is what import
         // reads back (it picks files, so it can't see the directory).
         final sub = note.folder.isEmpty ? '' : '${_safe(note.folder)}/';
-        if (sub.isNotEmpty) await Directory('$dir/$sub').create();
         final name = sub + _fileNameFor(note, usedNames, sub);
-        final body = await _exportImages(note, dir, sub.isEmpty ? '' : '../');
-        final content =
-            note.title.isEmpty ? body : '# ${note.title}\n\n$body';
-        await File('$dir/$name')
-            .writeAsString(frontMatter(note.folder, note.tags) + content);
+        final body = await _exportImages(note, files, sub.isEmpty ? '' : '../');
+        final content = note.title.isEmpty ? body : '# ${note.title}\n\n$body';
+        files[name] = utf8.encode(
+          frontMatter(note.folder, note.tags) + content,
+        );
       }
-      _finish('Exported ${notes.length} note(s) to $dir', isError: false);
+      if (zip) {
+        final archive = Archive();
+        files.forEach((p, b) => archive.addFile(ArchiveFile.bytes(p, b)));
+        final saved = await FilePicker.platform.saveFile(
+          dialogTitle: 'Save exported notes',
+          fileName: 'librenotes-export.zip',
+          bytes: Uint8List.fromList(ZipEncoder().encode(archive)),
+        );
+        if (saved == null) {
+          setState(() => _busy = false);
+          return;
+        }
+        _finish('Exported ${notes.length} note(s) to $saved', isError: false);
+      } else {
+        for (final e in files.entries) {
+          final f = File('$dir/${e.key}');
+          await f.parent.create(recursive: true);
+          await f.writeAsBytes(e.value);
+        }
+        _finish('Exported ${notes.length} note(s) to $dir', isError: false);
+      }
     } catch (e) {
       _finish('Export failed: $e', isError: true);
     }
@@ -121,17 +150,20 @@ class _ImportExportPageState extends State<ImportExportPage> {
     return name;
   }
 
-  /// Writes the note's images (decrypted) to `<dir>/attachments/` and
+  /// Adds the note's images (decrypted) to `files` under `attachments/` and
   /// points its links at those files. An image that isn't on this device
   /// keeps its `attachment:` link.
-  Future<String> _exportImages(NoteRow note, String dir, String up) async {
+  Future<String> _exportImages(
+    NoteRow note,
+    Map<String, List<int>> files,
+    String up,
+  ) async {
     var body = note.body;
     for (final m in attachmentLinkPattern.allMatches(note.body)) {
       final id = m.group(1)!;
       final bytes = await widget.repo.loadImage(id, note.id);
       if (bytes == null) continue;
-      await Directory('$dir/attachments').create();
-      await File('$dir/attachments/$id').writeAsBytes(bytes);
+      files['attachments/$id'] = bytes;
       body = body.replaceAll('(attachment:$id)', '(${up}attachments/$id)');
     }
     return body;
@@ -149,9 +181,9 @@ class _ImportExportPageState extends State<ImportExportPage> {
     });
     try {
       final picked = await FilePicker.platform.pickFiles(
-        dialogTitle: 'Choose markdown files to import',
+        dialogTitle: 'Choose markdown files or an export .zip',
         type: FileType.custom,
-        allowedExtensions: ['md', 'markdown', 'txt'],
+        allowedExtensions: ['md', 'markdown', 'txt', 'zip'],
         allowMultiple: true,
       );
       if (picked == null || picked.files.isEmpty) {
@@ -162,20 +194,57 @@ class _ImportExportPageState extends State<ImportExportPage> {
       for (final file in picked.files) {
         final path = file.path;
         if (path == null) continue;
-        final raw = await File(path).readAsString();
-        final (:folder, :tags, :rest) = parseFrontMatter(raw);
-        final (title, body) = _splitTitle(rest);
-        final id = await widget.repo.createNote();
-        await widget.repo.updateContent(id, title: title, body: body);
-        if (folder.isNotEmpty) await widget.repo.setFolder(id, folder);
-        if (tags.isNotEmpty) await widget.repo.setTags(id, tags);
-        count++;
+        if (!path.toLowerCase().endsWith('.zip')) {
+          await _importNote(await File(path).readAsString());
+          count++;
+          continue;
+        }
+        // An export zip: every .md inside is a note; its images live under
+        // attachments/ and are re-encrypted into the note that links them.
+        final zip = ZipDecoder().decodeBytes(await File(path).readAsBytes());
+        final files = {
+          for (final f in zip)
+            if (f.isFile) f.name: f.content,
+        };
+        for (final e in files.entries) {
+          final name = e.key.toLowerCase();
+          if (!name.endsWith('.md') && !name.endsWith('.markdown')) continue;
+          await _importNote(utf8.decode(e.value, allowMalformed: true), files);
+          count++;
+        }
       }
       _finish('Imported $count note(s)', isError: false);
     } catch (e) {
       _finish('Import failed: $e', isError: true);
     }
   }
+
+  /// Encrypts one markdown file into a new note. With [zipFiles], image
+  /// links into the export's `attachments/` folder become real attachments.
+  Future<void> _importNote(
+    String raw, [
+    Map<String, Uint8List>? zipFiles,
+  ]) async {
+    final (:folder, :tags, :rest) = parseFrontMatter(raw);
+    var (title, body) = _splitTitle(rest);
+    final id = await widget.repo.createNote();
+    for (final m in _exportedImageLink.allMatches(body).toList()) {
+      final name = m.group(1)!;
+      final bytes = zipFiles?['attachments/$name'];
+      if (bytes == null) continue;
+      final ext = name.contains('.') ? name.split('.').last : 'bin';
+      final newId = await widget.repo.addImage(id, bytes, ext);
+      body = body.replaceAll(m.group(0)!, '](attachment:$newId)');
+    }
+    await widget.repo.updateContent(id, title: title, body: body);
+    if (folder.isNotEmpty) await widget.repo.setFolder(id, folder);
+    if (tags.isNotEmpty) await widget.repo.setTags(id, tags);
+  }
+
+  /// The link form [_exportImages] writes for an image.
+  static final _exportedImageLink = RegExp(
+    r'\]\((?:\.\./)?attachments/([A-Za-z0-9.-]+)\)',
+  );
 
   /// A leading `# Heading` line becomes the title; everything else is body.
   (String, String) _splitTitle(String raw) {
@@ -220,9 +289,14 @@ class _ImportExportPageState extends State<ImportExportPage> {
             ),
             const SizedBox(height: 6),
             Text(
-              'Decrypts every note (except trashed ones) and writes it out as a '
-              'plain .md file into a folder you choose — notes stay readable '
-              'outside LibreNotes.',
+              Platform.isAndroid
+                  ? 'Decrypts every note (except trashed ones) into plain .md '
+                        'files, bundled with their images into one .zip you save '
+                        'wherever you like — notes stay readable outside '
+                        'LibreNotes.'
+                  : 'Decrypts every note (except trashed ones) and writes it '
+                        'out as a plain .md file into a folder you choose — '
+                        'notes stay readable outside LibreNotes.',
               style: TextStyle(color: NotallyColors.textMuted, height: 1.4),
             ),
             const SizedBox(height: 12),
@@ -242,15 +316,15 @@ class _ImportExportPageState extends State<ImportExportPage> {
             ),
             const SizedBox(height: 6),
             Text(
-              'Reads .md files and encrypts them into your local notes. A '
-              'leading "# Heading" line becomes the title; the rest becomes '
-              'the body.',
+              'Reads .md files (or a LibreNotes export .zip) and encrypts them '
+              'into your local notes. A leading "# Heading" line becomes the '
+              'title; the rest becomes the body.',
               style: TextStyle(color: NotallyColors.textMuted, height: 1.4),
             ),
             const SizedBox(height: 12),
             OutlinedButton(
               onPressed: _busy ? null : _import,
-              child: const Text('Import markdown files…'),
+              child: const Text('Import markdown or .zip…'),
             ),
             if (_busy) ...[
               const SizedBox(height: 24),

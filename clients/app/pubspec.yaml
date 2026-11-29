@@ -52,6 +52,7 @@ dependencies:
   window_manager: ^0.5.2
   # Folder/file pickers for markdown import/export.
   file_picker: ^8.1.6
+  archive: ^4.0.0
   # HSV saturation/hue picker for custom note colors.
   flutter_colorpicker: ^1.1.0
   package_info_plus: ^9.0.1

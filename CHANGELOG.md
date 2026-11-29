@@ -6,6 +6,15 @@ plain semver-ish tags (`vX.Y.Z`).
 
 ## [Unreleased]
 
+### Fixed
+- Android: exporting notes no longer fails with "Operation not permitted".
+  Android exports are now saved as one `.zip` (notes plus images) through
+  the system save dialog.
+
+### Added
+- Import accepts a LibreNotes export `.zip`, restoring notes, folders, tags
+  and images in one step.
+
 ## [1.7.1] — 2026-11-29
 
 ### Changed
