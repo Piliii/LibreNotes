@@ -1017,30 +1017,42 @@ class _NoteColorPickerDialogState extends State<NoteColorPickerDialog> {
                 ),
                 const SizedBox(height: 16),
               ],
-              Wrap(
-                spacing: 10,
-                runSpacing: 10,
+              // One row that shrinks swatches on narrow dialogs, instead of a
+              // Wrap that strands the last preset on a line of its own.
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: kNoteColorHexes.map((hex) {
                   final selected = _gradient
                       ? _stops[_activeStop] == hex
                       : hex == _currentSolidHex();
-                  return GestureDetector(
-                    onTap: () => _applyPreset(hex),
-                    child: Container(
-                      width: 32,
-                      height: 32,
-                      decoration: BoxDecoration(
-                        color: noteDisplayColor(hex),
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: selected ? NotallyColors.accent : NotallyColors.border,
-                          width: selected ? 3 : 1.5,
+                  return Flexible(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 2),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 32),
+                        child: AspectRatio(
+                          aspectRatio: 1,
+                          child: GestureDetector(
+                            onTap: () => _applyPreset(hex),
+                            child: Container(
+                              decoration: BoxDecoration(
+                                color: noteDisplayColor(hex),
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: selected
+                                      ? NotallyColors.accent
+                                      : NotallyColors.border,
+                                  width: selected ? 3 : 1.5,
+                                ),
+                              ),
+                              child: selected
+                                  ? const Icon(Icons.check,
+                                      color: NotallyColors.accent, size: 16)
+                                  : null,
+                            ),
+                          ),
                         ),
                       ),
-                      child: selected
-                          ? const Icon(Icons.check,
-                              color: NotallyColors.accent, size: 16)
-                          : null,
                     ),
                   );
                 }).toList(),

@@ -10,6 +10,8 @@ plain semver-ish tags (`vX.Y.Z`).
 - Android: exporting notes no longer fails with "Operation not permitted".
   Android exports are now saved as one `.zip` (notes plus images) through
   the system save dialog.
+- Note colour picker: the preset colours stay on one row on phones instead
+  of leaving the last one alone on a second line.
 
 ### Added
 - Import accepts a LibreNotes export `.zip`, restoring notes, folders, tags
