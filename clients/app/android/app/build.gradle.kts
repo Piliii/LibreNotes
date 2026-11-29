@@ -21,7 +21,7 @@ if (hasReleaseKeystore) {
 
 android {
     namespace = "dev.librenotes.app"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 36
     // Pinned to satisfy path_provider_android & sqlite3_flutter_libs, which
     // require a newer NDK than Flutter's default. NDKs are backward compatible.
     ndkVersion = "27.0.12077973"
@@ -41,7 +41,7 @@ android {
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
-        targetSdk = flutter.targetSdkVersion
+        targetSdk = 36
         versionCode = flutter.versionCode
         versionName = flutter.versionName
 
