@@ -6,6 +6,11 @@ plain semver-ish tags (`vX.Y.Z`).
 
 ## [Unreleased]
 
+## [1.7.1] — 2026-11-29
+
+### Changed
+- Android: the app now targets Android 16 (API level 36).
+
 ## [1.7.0] — 2026-11-25
 
 ### Added

@@ -1,0 +1,2 @@
+- Android: the app now targets Android 16 (API level 36).
+
