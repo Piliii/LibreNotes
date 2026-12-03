@@ -34,6 +34,8 @@ dependencies:
   # Shared models + sync DTOs (also used by the server).
   notally_core:
     path: ../../packages/notally_core
+  notally_crypto:
+    path: ../../packages/notally_crypto
 
   # Local-first storage: reactive SQLite that streams query results.
   drift: ^2.21.0

@@ -1,0 +1,10 @@
+name: notally_crypto
+description: LibreNotes client-side note encryption (Argon2id + XChaCha20-Poly1305), shared by the Flutter app and the CLI. Never a server dependency.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.8.0
+
+dependencies:
+  cryptography: ^2.9.0

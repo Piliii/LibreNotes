@@ -575,6 +575,13 @@ packages:
       relative: true
     source: path
     version: "0.1.0"
+  notally_crypto:
+    dependency: "direct main"
+    description:
+      path: "../../packages/notally_crypto"
+      relative: true
+    source: path
+    version: "0.1.0"
   notally_server:
     dependency: "direct dev"
     description:

@@ -1,0 +1,17 @@
+name: librenotes_cli
+description: Read-only LibreNotes command-line client (librenotes-cli / lnotes).
+# Ships with the app and is versioned by it: the release build passes
+# -DLIBRENOTES_VERSION from clients/app/pubspec.yaml.
+version: 0.0.0
+publish_to: none
+
+environment:
+  sdk: ^3.8.0
+
+dependencies:
+  sqlite3: ^2.4.6
+  notally_crypto:
+    path: ../packages/notally_crypto
+
+dev_dependencies:
+  test: ^1.25.0

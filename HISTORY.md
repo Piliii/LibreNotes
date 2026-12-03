@@ -521,3 +521,34 @@ Completed work and the reasoning behind it. Planned work is not tracked in this 
       the same repair).
     - **Editor toolbar**: only Edit/Preview and ⋮ stay visible; Pin,
       Color & paper, Checklist and Insert image moved into ⋮.
+
+29. **librenotes-cli (`lnotes`) v1: read-only terminal access** — DONE
+    (unreleased, after v1.7.5):
+    - `cli/` is a plain Dart program (`dart compile exe`, like the server):
+      `list`, `show <id-prefix|title>`, `search`, with `--json` and
+      `--folder/--tag/--archived/--trash/--all` filters. Read-only by design:
+      opening the app's `notally.sqlite` read-only avoids write races,
+      revisions and conflicts, so it's safe while the app runs. Expired
+      self-destruct notes count as trashed (where the app's sweep puts them).
+    - Key: flutter_secure_storage keeps one libsecret item, a JSON map with
+      `ks.rawDek` (base64), under attribute `account =
+      dev.librenotes.app.secureStorage`. The CLI reads it with
+      `secret-tool lookup account …`. The item has no `xdg:schema`
+      attribute, so a lookup that includes one finds nothing. No new
+      exposure: any process of the user could already query the keyring.
+    - Crypto moved to `packages/notally_crypto` so app and CLI share one
+      implementation (`lib/sync/note_crypto.dart` re-exports it); kept out
+      of `notally_core`, which stays crypto-free for the server.
+    - Schema coupling: `maxSchema` in `cli/lib/librenotes_cli.dart` must
+      follow `AppDatabase.schemaVersion`; a newer database is refused, not
+      misread. The CLI ships inside the Linux bundle, same release as the
+      app, so they stay in step.
+    - SQLite: the `sqlite3` package only tries `libsqlite3.so` (a -dev
+      package on Debian/Ubuntu), so `bin/lnotes.dart` loads the bundle's
+      `lib/libsqlite3_flutter_libs_plugin.so` first, then
+      `libsqlite3.so.0`.
+    - Packaging: `scripts/build-cli.sh` (called by package-linux.sh) builds
+      it into the bundle; .deb/.rpm and the AUR PKGBUILD symlink
+      `/usr/bin/librenotes-cli` and `/usr/bin/lnotes`. Linux only: Windows
+      and Android keep the key elsewhere. Planned next versions are remote
+      mode (server + passphrase, headless), writing, then export/admin.

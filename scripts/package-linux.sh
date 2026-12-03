@@ -27,6 +27,10 @@ echo "==> Building Flutter Linux release (v${VERSION})…"
 cd "$CLIENT"
 flutter build linux --release
 
+# The CLI lives inside the bundle (next to its bundled SQLite), so the tarball,
+# AppImage and .deb/.rpm all carry it. scripts/build-cli.sh documents why.
+bash "$REPO_ROOT/scripts/build-cli.sh" "$BUNDLE/librenotes-cli"
+
 # ── 2. Tarball ────────────────────────────────────────────────────────────────
 TARBALL="LibreNotes-${VERSION}-linux-${ARCH}.tar.gz"
 echo "==> Creating tarball…"

@@ -112,6 +112,8 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(_open());
   AppDatabase.forTesting(super.executor);
 
+  // Bump `maxSchema` in cli/lib/librenotes_cli.dart too (the CLI refuses a
+  // newer schema rather than misread it).
   @override
   int get schemaVersion => 7;
 

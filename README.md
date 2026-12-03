@@ -49,6 +49,22 @@ Grab a package from the [latest release](https://github.com/Piliii/LibreNotes/re
 
 `.deb` and `.rpm` also come in arm64 / aarch64.
 
+### Command line (Linux)
+
+The Linux packages also install `librenotes-cli` (alias `lnotes`), which reads
+the notes on this machine from the terminal. It never changes anything.
+
+```bash
+lnotes list                     # notes: id, date, title, folder, tags
+lnotes list --tag work --json   # JSON with bodies, for scripts
+lnotes show 3f2a                # one note, by id prefix or exact title
+lnotes search "meeting"
+```
+
+It reads the desktop app's local database and takes the note key from your
+system keyring, so open the app once on the machine first. It needs
+`secret-tool` (Arch: `libsecret`, Debian/Ubuntu: `libsecret-tools`).
+
 ## Why LibreNotes?
 
 Most note apps make you choose between convenience and control. LibreNotes
@@ -87,6 +103,8 @@ is built so you don't have to.
 
 ```
 packages/notally_core/   Shared Dart models + sync DTOs (app + server)
+packages/notally_crypto/ Client-side note encryption (app + CLI)
+cli/                     librenotes-cli / lnotes (read-only, Linux)
 server/                  Sync server (Shelf + SQLite, E2EE-blind)
 clients/app/             Flutter client (Android, Linux desktop, web)
 assets/icon/             Source app icon

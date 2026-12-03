@@ -6,6 +6,14 @@ plain semver-ish tags (`vX.Y.Z`).
 
 ## [Unreleased]
 
+### Added
+- `librenotes-cli` (also installed as `lnotes`) on Linux: list, show and
+  search the notes on this machine from the terminal, with `--json` output
+  for scripts and filters for folder, tag, archive and trash. It only reads;
+  it never changes your notes. It uses the key the app keeps in your system
+  keyring, so open the app once first. Ships in the AUR package, `.deb`,
+  `.rpm` and tarball.
+
 ## [1.7.5] — 2026-12-03
 
 ### Fixed

@@ -63,6 +63,12 @@ exec ./librenotes "$@"
 EOF
 chmod 755 "$ROOT/usr/bin/$BINARY"
 
+# librenotes-cli (+ `lnotes` alias), built into the bundle by package-linux.sh.
+if [ -x "$BUNDLE/librenotes-cli" ]; then
+  ln -s "/opt/$BINARY/librenotes-cli" "$ROOT/usr/bin/librenotes-cli"
+  ln -s "/opt/$BINARY/librenotes-cli" "$ROOT/usr/bin/lnotes"
+fi
+
 install -Dm644 "$DESKTOP" "$ROOT/usr/share/applications/$APP_ID.desktop"
 install -Dm644 "$ICON"    "$ROOT/usr/share/icons/hicolor/512x512/apps/$APP_ID.png"
 install -Dm644 "$APPDATA" "$ROOT/usr/share/metainfo/$APP_ID.appdata.xml"
@@ -91,6 +97,7 @@ rm -f "$DIST/$DEB"
 fpm "${COMMON[@]}" -t deb -a "$DEB_ARCH" \
   --deb-user root --deb-group root \
   -d libgtk-3-0 -d libsecret-1-0 -d libkeybinder-3.0-0 \
+  --deb-recommends libsecret-tools \
   -p "$DIST/$DEB" \
   opt usr
 

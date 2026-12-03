@@ -7,7 +7,8 @@ arch=('x86_64')
 url="https://github.com/Piliii/LibreNotes"
 license=('AGPL-3.0-only')
 depends=('gtk3' 'libkeybinder3')
-optdepends=('xdg-utils: open links from notes')
+optdepends=('xdg-utils: open links from notes'
+            'libsecret: secret-tool, for librenotes-cli to read the note key')
 provides=('librenotes')
 conflicts=('librenotes')
 
@@ -27,6 +28,10 @@ cd /opt/librenotes
 exec ./librenotes "$@"
 EOF
   chmod 755 "$pkgdir/usr/bin/librenotes"
+
+  # librenotes-cli (+ lnotes alias): read-only terminal access to notes
+  ln -s /opt/librenotes/librenotes-cli "$pkgdir/usr/bin/librenotes-cli"
+  ln -s /opt/librenotes/librenotes-cli "$pkgdir/usr/bin/lnotes"
 
   # Desktop entry, icon, AppStream metadata
   install -Dm644 librenotes/dev.librenotes.app.desktop \

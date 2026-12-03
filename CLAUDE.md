@@ -76,13 +76,21 @@ LibreNotes/
 ├── packages/notally_core/   Shared Dart models + sync DTOs (app + server).
 │                            Dependency-free & crypto-free on purpose.
 │   └── lib/src/             encrypted_note.dart, note.dart, sync.dart
+├── packages/notally_crypto/ NoteCrypto (Argon2id + XChaCha20-Poly1305), shared by the
+│                            app (re-exported from lib/sync/note_crypto.dart) and the CLI.
+│                            Client-only: never a server dependency.
+├── cli/                     librenotes-cli / `lnotes` (plain Dart, `dart compile exe`):
+│                            read-only list/show/search of the Linux app's local db, key
+│                            via `secret-tool`. Built into the Linux bundle by
+│                            scripts/build-cli.sh; its `maxSchema` must track the app's
+│                            Drift `schemaVersion`.
 ├── server/                  Sync server: shelf + sqlite3, E2EE-blind.
 │   ├── bin/server.dart      Entry point (env config, token, graceful stop).
 │   ├── lib/db.dart          SQLite data layer + conflict logic.
 │   ├── lib/api.dart         HTTP routes + bearer-token auth.
 │   ├── test/db_test.dart    Core sync/conflict tests (in-memory db).
 │   └── Dockerfile           Server image (published to GHCR by docker.yml).
-├── scripts/                 package-linux.sh (AppImage + tarball, then calls
+├── scripts/                 build-cli.sh, package-linux.sh (AppImage + tarball, then calls
 │                            package-linux-deb-rpm.sh for .deb/.rpm via fpm),
 │                            package-server.sh (server tarball + install.sh/backup.sh),
 │                            bump-version.sh.
@@ -99,7 +107,7 @@ LibreNotes/
     ├── lib/data/            Drift local store (database.dart), notes_repository.dart
     │                        (the plaintext/ciphertext boundary), local_key_manager.dart.
     ├── lib/sync/            sync_service.dart (pull/push loop), sync_api.dart,
-    │                        note_crypto.dart (Argon2id + XChaCha20-Poly1305, client-only).
+    │                        note_crypto.dart (re-exports packages/notally_crypto).
     ├── lib/ui/              home_screen, note_editor, conflicts_page, sync_settings_page,
     │                        archive_page, trash_page, import_export_page,
     │                        locked_recovery_screen, outdated_app_screen, loading_screen.
