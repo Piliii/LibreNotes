@@ -1,0 +1,6 @@
+- Notebook paper: Lines, Dots, Grid or Margin under ⋮ → Color & paper.
+- Slimmer note toolbar: Pin, Color & paper, Checklist and Insert image moved into ⋮.
+- Import accepts a LibreNotes export .zip (notes, folders, tags, images).
+- Fixed: exporting on Android failed with "Operation not permitted"; exports are now one .zip.
+- Fixed: editing in an app older than 1.7.0 wiped folder, tags and paper; newer apps now restore them.
+- Colour presets stay on one row on phones.

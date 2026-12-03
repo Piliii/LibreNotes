@@ -6,6 +6,8 @@ plain semver-ish tags (`vX.Y.Z`).
 
 ## [Unreleased]
 
+## [1.7.5] — 2026-12-03
+
 ### Fixed
 - Editing a note in an app older than 1.7.0 no longer wipes its folder, tags
   or paper: the next newer device to sync puts them back and keeps the edit.
