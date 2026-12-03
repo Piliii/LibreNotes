@@ -46,7 +46,12 @@ A global changelog plus per-note revisions:
 The server only ever stores ciphertext.
 
 - A random 256-bit **DEK** encrypts each note payload (`{title, body, pinned,
-  color, createdAt, archived}`) with a per-write nonce (AEAD, XChaCha20-Poly1305).
+  color, createdAt, archived}` plus newer keys such as `folder`, `tags`,
+  `paper` and the `fmt: 2` marker) with a per-write nonce (AEAD,
+  XChaCha20-Poly1305). Apps from 1.7.0 carry unknown payload keys along
+  untouched; older apps drop them on edit, so a newer app that receives a
+  note without `fmt` while its own copy had it restores the dropped keys and
+  pushes the repair (`SyncService._restoreDropped`, HISTORY.md item 28).
   The `archived` field lives entirely in the ciphertext — the server never sees
   archive state.
 - The DEK is **wrapped** by a key derived from the user's passphrase via

@@ -64,6 +64,14 @@ class NoteRow {
   });
 }
 
+/// Payload key every note written by this build carries (value 2). Apps
+/// from 1.7.0 keep unknown keys, so they pass it along; older apps rebuild
+/// the payload from the fields they know and drop it, together with any
+/// folder/tags/paper. A note that arrives without it, when this device's
+/// copy had it, was rewritten by such an app, so `SyncService` restores the
+/// dropped keys instead of losing them.
+const kPayloadFormatKey = 'fmt';
+
 /// Trims, lowercases, strips a leading '#', drops empties and duplicates
 /// (first occurrence wins, order kept).
 List<String> normaliseTags(Iterable<String> tags) => tags
@@ -375,7 +383,8 @@ class NotesRepository {
     String body, [
     Map<String, dynamic> extra = const {},
   ]) =>
-      _crypto.encrypt({...extra, 'title': title, 'body': body});
+      _crypto.encrypt(
+          {...extra, kPayloadFormatKey: 2, 'title': title, 'body': body});
 
   /// All non-deleted notes (active + archived), for one-shot bulk export.
   /// Trashed notes are excluded — exporting content on its way out feels
@@ -715,7 +724,8 @@ class NotesRepository {
   }
 
   /// Upserts a note received (and decrypted) from the server. Marks it clean
-  /// since it now matches the server exactly.
+  /// since it now matches the server exactly, unless [dirty] (the caller
+  /// changed it and wants the result pushed back).
   Future<void> applyRemote({
     required String id,
     required String title,
@@ -730,6 +740,7 @@ class NotesRepository {
     bool archived = false,
     int? expiresAt,
     Map<String, dynamic> extra = const {},
+    bool dirty = false,
   }) async {
     final enc = await _encryptContent(title, body, extra);
     await _db.into(_db.notes).insertOnConflictUpdate(
@@ -746,7 +757,7 @@ class NotesRepository {
             deleted: Value(deleted),
             archived: Value(archived),
             expiresAt: Value(expiresAt),
-            dirty: const Value(false),
+            dirty: Value(dirty),
           ),
         );
   }

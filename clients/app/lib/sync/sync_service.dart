@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:collection';
 import 'dart:convert';
 
 import 'package:cryptography/cryptography.dart' show SecretBoxAuthenticationError;
@@ -304,7 +305,7 @@ class SyncService {
           // phase to send rather than clobbering it.
           // Exception: if local is pending-purge, let the push phase handle it.
           if (note.rev > local.rev && !local.purged) {
-            _putConflict(local, await _toRemote(note, crypto));
+            await _conflict(local, await _toRemote(note, crypto));
           }
         } else {
           await _applyRemote(note, crypto);
@@ -371,7 +372,7 @@ class SyncService {
           await _repo.markSynced(note.id,
               rev: result.note.rev, seq: result.note.seq);
         } else {
-          _putConflict(note, await _toRemote(result.note, crypto));
+          await _conflict(note, await _toRemote(result.note, crypto));
         }
       }
 
@@ -402,7 +403,14 @@ class SyncService {
   Future<void> keepRemote(String id) async {
     final c = _conflictFor(id);
     if (c == null) return;
-    final r = c.remote;
+    await _adopt(id, c.remote);
+    _removeConflict(id);
+  }
+
+  /// Stores [r] as this device's copy of note [id], restoring keys an old
+  /// app dropped (see [_restoreDropped]).
+  Future<void> _adopt(String id, RemoteNote r) async {
+    final (extra, repaired) = await _restoreDropped(id, r.extra);
     await _repo.applyRemote(
       id: id,
       title: r.title,
@@ -416,12 +424,64 @@ class SyncService {
       deleted: r.deleted,
       archived: r.archived,
       expiresAt: r.expiresAt,
-      extra: r.extra,
+      extra: extra,
+      dirty: repaired,
     );
     final lastSeq = int.tryParse(await _repo.kvGet(_kSeq) ?? '0') ?? 0;
     if (r.seq > lastSeq) await _repo.kvSet(_kSeq, r.seq.toString());
-    _removeConflict(id);
   }
+
+  /// An app older than 1.7.0 rebuilds a note's payload from the fields it
+  /// knows, so its edits silently drop folder, tags, paper and anything
+  /// newer. Those apps can't change those fields, so when [incoming] lacks
+  /// [kPayloadFormatKey] but this device's copy has it, keep this device's
+  /// extra keys. Returns the extra to store, and whether it was repaired
+  /// (the note must then be pushed so every device gets the keys back).
+  Future<(Map<String, dynamic>, bool)> _restoreDropped(
+      String id, Map<String, dynamic> incoming) async {
+    if (incoming.containsKey(kPayloadFormatKey)) return (incoming, false);
+    final kept = (await _repo.getNote(id))?.extra ?? const {};
+    if (!kept.containsKey(kPayloadFormatKey) || kept.length < 2) {
+      return (incoming, false);
+    }
+    return ({...kept, ...incoming}, true);
+  }
+
+  /// Raises a conflict, unless both sides hold the same content (e.g. two
+  /// devices pushed the same [_restoreDropped] repair): then there's
+  /// nothing to choose, so take the server's copy quietly.
+  Future<void> _conflict(NoteRow local, RemoteNote remote) async {
+    if (!local.deleted && !remote.deleted &&
+        _contentKey(_payloadOf(local)) ==
+            _contentKey(_payloadOf(_rowOf(local, remote)))) {
+      await _adopt(local.id, remote);
+      _removeConflict(local.id);
+      return;
+    }
+    _putConflict(local, remote);
+  }
+
+  static String _contentKey(Map<String, dynamic> payload) =>
+      jsonEncode(SplayTreeMap.of(payload)..remove('updatedAt'));
+
+  /// [r] shaped as a [NoteRow], for comparing payloads.
+  static NoteRow _rowOf(NoteRow local, RemoteNote r) => NoteRow(
+        id: local.id,
+        title: r.title,
+        body: r.body,
+        pinned: r.pinned,
+        color: r.color,
+        createdAt: r.createdAt,
+        updatedAt: r.updatedAt,
+        rev: r.rev,
+        seq: r.seq,
+        deleted: r.deleted,
+        purged: false,
+        dirty: false,
+        archived: r.archived,
+        expiresAt: r.expiresAt,
+        extra: r.extra,
+      );
 
   /// Manual merge: store [title]/[body] as this device's version, then push
   /// it over the server's current rev exactly like [keepLocal].
@@ -459,7 +519,7 @@ class SyncService {
       _removeConflict(id);
     } else {
       // Server moved again; refresh the conflict with the newer remote.
-      _putConflict(local, await _toRemote(result.note, crypto));
+      await _conflict(local, await _toRemote(result.note, crypto));
     }
   }
 
@@ -483,6 +543,7 @@ class SyncService {
       return;
     }
     final p = await crypto.decrypt(note.ciphertext, note.nonce);
+    final (extra, repaired) = await _restoreDropped(note.id, _extraOf(p));
     await _repo.applyRemote(
       id: note.id,
       title: p['title'] as String? ?? '',
@@ -496,7 +557,8 @@ class SyncService {
       deleted: false,
       archived: p['archived'] as bool? ?? false,
       expiresAt: p['expiresAt'] as int?,
-      extra: _extraOf(p),
+      extra: extra,
+      dirty: repaired,
     );
   }
 

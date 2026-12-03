@@ -496,3 +496,28 @@ Completed work and the reasoning behind it. Planned work is not tracked in this 
       signing shipped in this tag; `release.yml` gained a `workflow_dispatch`
       trigger for manual re-runs and several CI fixes (secrets can't be read
       in step `if:`; `setup-dart` architecture input is `x64`).
+
+28. **Notebook paper backgrounds, dropped-key repair, editor toolbar** — DONE
+    (unreleased, after v1.7.1):
+    - **Paper**: Lines, Dots, Grid, Margin, picked under ⋮ → Color & paper.
+      Stored as the `paper` payload key (in `NoteRow.extra`), not as a
+      `pat:` prefix in `color`: apps up to 1.7.1 parse `color` as hex and
+      would crash on an unknown prefix. Drawn by `PaperPainter`
+      (`theme.dart`). In Edit, `MarkdownEditingController.paperGrid` gives
+      every span an explicit line height of one row (`paperRowHeight`,
+      24px × text scale; explicit heights also hold for emoji, unlike a
+      forced strut) and pads images to whole rows (`_SnapToRows`). In
+      Preview, `notallyMarkdownStyle(paperScaler:)` puts lines, block gaps,
+      code padding and `---` rules on the same grid; tables and images are
+      not snapped. Headings on paper use `kPaperHeadingSizes` (22/20/18) so
+      they fit one row: two-row headings had a rule through their middle
+      (owner's call, 2026-12-03).
+    - **Dropped-key repair**: pre-1.7.0 apps rebuild the payload from the
+      fields they know, losing folder/tags/paper. Every payload now carries
+      `fmt: 2` (`kPayloadFormatKey`); a pulled note without it, when the
+      local copy had it, gets the local extra keys back and is pushed again.
+      The server can't do this: it only sees ciphertext. Conflicts whose two
+      sides have identical content now resolve silently (two devices pushing
+      the same repair).
+    - **Editor toolbar**: only Edit/Preview and ⋮ stay visible; Pin,
+      Color & paper, Checklist and Insert image moved into ⋮.

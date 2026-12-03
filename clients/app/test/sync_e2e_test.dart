@@ -285,6 +285,79 @@ void main() {
     expect(n.tags, ['summer', 'todo']);
   });
 
+  group('an edit from an app older than 1.7.0', () {
+    /// Pushes [body] the way a pre-1.7.0 app does: only the fields it knows,
+    /// so folder, tags, paper and the format marker are gone.
+    Future<void> legacyEdit(String id, String body, int baseRev) async {
+      final api = SyncApi(baseUrl: baseUrl, token: token);
+      final enc = await dev1.repo.crypto.encrypt({
+        'title': 'Trip', 'body': body, 'pinned': false,
+        'color': '#2a2a2a', 'archived': false,
+      });
+      await api.push(id, PushRequest(
+          ciphertext: enc.ciphertext, nonce: enc.nonce, baseRev: baseRev));
+      api.close();
+    }
+
+    Future<String> styledNote() async {
+      final id = await dev1.write(title: 'Trip', body: 'pack');
+      await dev1.repo.setFolder(id, 'Travel');
+      await dev1.repo.setTags(id, ['summer']);
+      await dev1.repo.setPaper(id, 'lines');
+      await dev1.sync.syncNow(); // rev 1
+      return id;
+    }
+
+    test('keeps its text but not the loss of folder, tags and paper',
+        () async {
+      final id = await styledNote();
+      await legacyEdit(id, 'pack sunscreen', 1); // rev 2
+
+      await dev1.sync.syncNow(); // pulls rev 2, repairs, pushes rev 3
+      final n = (await dev1.repo.getNote(id))!;
+      expect(n.body, 'pack sunscreen');
+      expect((n.folder, n.paper), ('Travel', 'lines'));
+      expect(n.tags, ['summer']);
+      expect(n.dirty, isFalse);
+      expect(n.rev, 3);
+
+      // A device that never saw the note gets the repaired version.
+      await dev2.sync.syncNow();
+      final m = (await dev2.repo.getNote(id))!;
+      expect((m.body, m.folder, m.paper), ('pack sunscreen', 'Travel', 'lines'));
+    });
+
+    test('two devices repairing at once agree without a conflict', () async {
+      final id = await styledNote();
+      await dev2.sync.syncNow(); // both hold rev 1
+      await legacyEdit(id, 'pack hats', 1);
+
+      await dev1.sync.syncNow();
+      await dev2.sync.syncNow(); // its repair loses the race to dev1's
+      expect(dev2.sync.conflicts.value, isEmpty);
+      final m = (await dev2.repo.getNote(id))!;
+      expect((m.body, m.paper, m.dirty), ('pack hats', 'lines', false));
+    });
+
+    test('a 1.7.x app removing a tag is not undone', () async {
+      final id = await styledNote();
+      // 1.7.x keeps unknown keys, the marker included, so its edits count.
+      final api = SyncApi(baseUrl: baseUrl, token: token);
+      final crypto = dev1.repo.crypto;
+      final stored = serverDb.getNote(id)!;
+      final p = await crypto.decrypt(stored.ciphertext, stored.nonce);
+      final enc = await crypto.encrypt({...p}..remove('tags'));
+      await api.push(id, PushRequest(
+          ciphertext: enc.ciphertext, nonce: enc.nonce, baseRev: 1));
+      api.close();
+
+      await dev1.sync.syncNow();
+      final n = (await dev1.repo.getNote(id))!;
+      expect(n.tags, isEmpty);
+      expect((n.paper, n.dirty), ('lines', false));
+    });
+  });
+
   test('an image travels encrypted; purging its note removes it from the '
       'server but not from the other device', () async {
     final img = Uint8List.fromList(List.generate(500, (i) => i % 251));

@@ -7,6 +7,10 @@ plain semver-ish tags (`vX.Y.Z`).
 ## [Unreleased]
 
 ### Fixed
+- Editing a note in an app older than 1.7.0 no longer wipes its folder, tags
+  or paper: the next newer device to sync puts them back and keeps the edit.
+  Two devices doing that at the same time no longer ask you to resolve a
+  conflict between two identical versions.
 - Android: exporting notes no longer fails with "Operation not permitted".
   Android exports are now saved as one `.zip` (notes plus images) through
   the system save dialog.
