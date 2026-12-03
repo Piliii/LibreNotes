@@ -55,6 +55,8 @@ class _NoteEditorState extends State<NoteEditor> {
   final _bodyCtrl = MarkdownEditingController();
   final _bodyFocus = FocusNode();
   final _previewFocus = FocusNode();
+  final _bodyScroll = ScrollController();
+  final _previewScroll = ScrollController();
   StreamSubscription<NoteRow?>? _sub;
   Timer? _debounce;
   bool _loading = true;
@@ -294,14 +296,23 @@ class _NoteEditorState extends State<NoteEditor> {
       kIsWeb || Platform.isLinux || Platform.isWindows || Platform.isMacOS;
   bool _dragging = false;
 
+  NotePaper? get _paper => notePaperFrom(_note?.paper ?? '');
+
   Future<void> _pickColor() async {
-    final hex = await showDialog<String>(
+    final picked = await showDialog<NoteLook>(
       context: context,
-      builder: (_) => NoteColorPickerDialog(current: _color),
+      builder: (_) => NoteColorPickerDialog(current: _color, paper: _paper),
     );
-    if (hex == null || hex == _color) return;
-    setState(() => _color = hex);
-    await widget.repo.updateContent(widget.noteId, color: hex);
+    if (picked == null) return;
+    final (:color, :paper) = picked;
+    if (color == _color && paper == _paper) return;
+    if (color != _color) {
+      setState(() => _color = color);
+      await widget.repo.updateContent(widget.noteId, color: color);
+    }
+    if (paper != _paper) {
+      await widget.repo.setPaper(widget.noteId, paper?.name ?? '');
+    }
     widget.onEdited?.call();
   }
 
@@ -333,6 +344,8 @@ class _NoteEditorState extends State<NoteEditor> {
     _sub?.cancel();
     _bodyFocus.dispose();
     _previewFocus.dispose();
+    _bodyScroll.dispose();
+    _previewScroll.dispose();
     if (!_loading && _titleCtrl.text.isEmpty && _bodyCtrl.text.isEmpty) {
       // No text ever written — discard the note. See didUpdateWidget above
       // for why this must be a tombstone (deleteNote), not a raw purge.
@@ -444,15 +457,40 @@ class _NoteEditorState extends State<NoteEditor> {
                   _metaRow(textColors),
                   const SizedBox(height: 8),
                   Expanded(
-                    child: _preview
-                        ? Focus(
-                            focusNode: _previewFocus,
-                            child: _previewBody(textColors))
-                        : _editBody(textColors),
+                    child: _onPaper(
+                      textColors,
+                      _preview
+                          ? Focus(
+                              focusNode: _previewFocus,
+                              child: _previewBody(textColors))
+                          : _editBody(textColors),
+                    ),
                   ),
                 ],
               ),
             ),
+    );
+  }
+
+  /// Draws the note's paper behind [child], scrolling with the text. In Edit
+  /// the rows line up with the body lines (see
+  /// [MarkdownEditingController.paperGrid]); Preview isn't laid out on the
+  /// grid, so there the paper is only a backdrop.
+  Widget _onPaper(NoteTextColors textColors, Widget child) {
+    final paper = _paper;
+    _bodyCtrl.paperGrid = paper != null;
+    if (paper == null) return child;
+    return CustomPaint(
+      painter: PaperPainter(
+        paper,
+        textColors.primary,
+        row: paperRowHeight(MediaQuery.textScalerOf(context)),
+        top: _preview ? 0 : _bodyPadding.top,
+        scroll: _preview ? _previewScroll : _bodyScroll,
+        bleed: 30, // the editor's side padding
+        marginX: -12,
+      ),
+      child: child,
     );
   }
 
@@ -597,42 +635,18 @@ class _NoteEditorState extends State<NoteEditor> {
     _bodyFocus.requestFocus();
   }
 
+  /// Status (or Back on phones), the Edit/Preview toggle, and one ⋮ menu
+  /// holding everything else: note actions, then editing, then Archive and
+  /// Trash last.
   Widget _toolbar(NoteTextColors textColors) {
-    final compact = widget.compact;
+    final pinned = _note?.pinned == true;
     return Row(
       children: [
-        if (compact) ...[
+        if (widget.compact) ...[
           BackButton(color: textColors.primary),
           const Spacer(),
         ] else
           Expanded(child: _status(textColors)),
-        _ToolButton(
-          icon: _note?.pinned == true ? Icons.push_pin : Icons.push_pin_outlined,
-          tooltip: _note?.pinned == true ? 'Unpin' : 'Pin',
-          active: _note?.pinned == true,
-          onTap: _togglePin,
-          color: textColors.faint,
-        ),
-        _ToolButton(
-          icon: Icons.palette_outlined,
-          tooltip: 'Note color',
-          onTap: _pickColor,
-          color: textColors.faint,
-        ),
-        if (!compact && !_preview)
-          _ToolButton(
-            icon: Icons.checklist,
-            tooltip: 'Checklist',
-            onTap: _toggleChecklist,
-            color: textColors.faint,
-          ),
-        if (!compact)
-          _ToolButton(
-            icon: Icons.image_outlined,
-            tooltip: 'Insert image',
-            onTap: _pickImages,
-            color: textColors.faint,
-          ),
         _ToolButton(
           icon: _preview ? Icons.edit_outlined : Icons.visibility_outlined,
           tooltip: _preview ? 'Edit (Ctrl+E)' : 'Preview (Ctrl+E)',
@@ -645,21 +659,28 @@ class _NoteEditorState extends State<NoteEditor> {
           icon: Icon(Icons.more_vert, size: 20, color: textColors.faint),
           onSelected: (f) => f(),
           itemBuilder: (_) => [
-            if (compact) ...[
-              if (!_preview)
-                PopupMenuItem(
-                    value: _toggleChecklist,
-                    child: const _EditorMenuRow(Icons.checklist, 'Checklist')),
+            PopupMenuItem(
+                value: _togglePin,
+                child: _EditorMenuRow(
+                    pinned ? Icons.push_pin : Icons.push_pin_outlined,
+                    pinned ? 'Unpin' : 'Pin')),
+            PopupMenuItem(
+                value: _pickColor,
+                child: const _EditorMenuRow(
+                    Icons.palette_outlined, 'Color & paper')),
+            const PopupMenuDivider(),
+            if (!_preview)
               PopupMenuItem(
-                  value: _pickImages,
-                  child: const _EditorMenuRow(
-                      Icons.image_outlined, 'Insert image')),
-              const PopupMenuDivider(),
-            ],
+                  value: _toggleChecklist,
+                  child: const _EditorMenuRow(Icons.checklist, 'Checklist')),
+            PopupMenuItem(
+                value: _pickImages,
+                child: const _EditorMenuRow(
+                    Icons.image_outlined, 'Insert image')),
+            const PopupMenuDivider(),
             PopupMenuItem(
                 value: _archive,
                 child: const _EditorMenuRow(Icons.archive_outlined, 'Archive')),
-            const PopupMenuDivider(),
             PopupMenuItem(
                 value: _trash,
                 child: const _EditorMenuRow(
@@ -680,10 +701,15 @@ class _NoteEditorState extends State<NoteEditor> {
     );
   }
 
+  /// Explicit (it matches the default) because the paper's first row is
+  /// drawn at this offset.
+  static const _bodyPadding = EdgeInsets.symmetric(vertical: 8);
+
   Widget _bodyField(NoteTextColors textColors) {
     return TextField(
       controller: _bodyCtrl,
       focusNode: _bodyFocus,
+      scrollController: _bodyScroll,
       // TextField locks every line to one height by default, so an embedded
       // image (or a big heading) would spill over the lines above instead of
       // making its own line taller.
@@ -703,6 +729,7 @@ class _NoteEditorState extends State<NoteEditor> {
       style: NotallyType.body.copyWith(color: textColors.primary),
       decoration: InputDecoration(
         border: InputBorder.none,
+        contentPadding: _bodyPadding,
         hintText: 'Start typing…',
         hintStyle: TextStyle(color: textColors.faint),
       ),
@@ -724,6 +751,7 @@ class _NoteEditorState extends State<NoteEditor> {
     var seq = 0;
     return Markdown(
       data: text,
+      controller: _previewScroll,
       padding: EdgeInsets.zero,
       extensionSet: md.ExtensionSet.gitHubFlavored,
       selectable: true,
@@ -750,7 +778,10 @@ class _NoteEditorState extends State<NoteEditor> {
         '🖼 ${(alt ?? '').isEmpty ? uri.toString() : alt}',
         style: TextStyle(color: textColors.faint, fontSize: 14),
       ),
-      styleSheet: notallyMarkdownStyle(colors: textColors),
+      styleSheet: notallyMarkdownStyle(
+          colors: textColors,
+          paperScaler:
+              _paper == null ? null : MediaQuery.textScalerOf(context)),
       inlineSyntaxes: [_HighlightSyntax()],
       builders: {'mark': _HighlightBuilder()},
       onTapLink: (_, href, __) async {
@@ -888,6 +919,9 @@ class NoteEditorPage extends StatelessWidget {
   }
 }
 
+/// What [NoteColorPickerDialog] pops: the encoded color plus the paper style.
+typedef NoteLook = ({String color, NotePaper? paper});
+
 /// Lets the user pick a note color: a preset swatch, any custom hex color, or
 /// (in Gradient mode) 2-3 hex stops. Pops the encoded color string (see
 /// [isGradientColor]/[encodeGradient] in theme.dart) for the caller to save
@@ -898,10 +932,14 @@ class NoteEditorPage extends StatelessWidget {
 /// (2-3 stops, each its own color) before there's a result to pop, so it
 /// works against the same preset grid/hex field but applies each pick to
 /// whichever stop is "active", and only pops on the explicit Apply button.
+///
+/// The Paper row below the presets picks a [NotePaper] style (or plain); it
+/// is popped together with the color as a [NoteLook].
 class NoteColorPickerDialog extends StatefulWidget {
-  const NoteColorPickerDialog({super.key, required this.current});
+  const NoteColorPickerDialog({super.key, required this.current, this.paper});
 
   final String current;
+  final NotePaper? paper;
 
   @override
   State<NoteColorPickerDialog> createState() => _NoteColorPickerDialogState();
@@ -913,6 +951,7 @@ class _NoteColorPickerDialogState extends State<NoteColorPickerDialog> {
       ? gradientStopHexes(widget.current)
       : [widget.current, kNoteColorHexes[1]];
   int _activeStop = 0;
+  late NotePaper? _paper = widget.paper;
   late Color _pickerColor =
       colorFromHex(_gradient ? _stops[0] : _currentSolidHex());
 
@@ -930,7 +969,7 @@ class _NoteColorPickerDialogState extends State<NoteColorPickerDialog> {
         _pickerColor = colorFromHex(hex);
       });
     } else {
-      Navigator.pop(context, hex);
+      Navigator.pop<NoteLook>(context, (color: hex, paper: _paper));
     }
   }
 
@@ -984,7 +1023,7 @@ class _NoteColorPickerDialogState extends State<NoteColorPickerDialog> {
       title: Row(
         children: [
           Expanded(
-            child: Text('Note color',
+            child: Text('Color & paper',
                 style: TextStyle(color: NotallyColors.textBright, fontSize: 16)),
           ),
           SegmentedButton<bool>(
@@ -1017,6 +1056,7 @@ class _NoteColorPickerDialogState extends State<NoteColorPickerDialog> {
                 ),
                 const SizedBox(height: 16),
               ],
+              _sectionLabel('Color'),
               // One row that shrinks swatches on narrow dialogs, instead of a
               // Wrap that strands the last preset on a line of its own.
               Row(
@@ -1057,7 +1097,12 @@ class _NoteColorPickerDialogState extends State<NoteColorPickerDialog> {
                   );
                 }).toList(),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 20),
+              _sectionLabel('Paper'),
+              _paperRow(),
+              const SizedBox(height: 20),
+              Divider(color: NotallyColors.border),
+              const SizedBox(height: 12),
               // The real saturation/value + hue picker, for any custom color
               // (not just the presets above) — its own hex field doubles as
               // the "type a hex code" entry point.
@@ -1088,10 +1133,83 @@ class _NoteColorPickerDialogState extends State<NoteColorPickerDialog> {
           child: const Text('Cancel'),
         ),
         FilledButton(
-          onPressed: () => Navigator.pop(context,
-              _gradient ? encodeGradient(_stops) : hexFromColor(_pickerColor)),
+          onPressed: () => Navigator.pop<NoteLook>(context, (
+            color: _gradient ? encodeGradient(_stops) : hexFromColor(_pickerColor),
+            paper: _paper,
+          )),
           child: Text(_gradient ? 'Apply gradient' : 'Apply'),
         ),
+      ],
+    );
+  }
+
+  static const _paperLabels = {
+    null: 'Plain',
+    NotePaper.lines: 'Lines',
+    NotePaper.dots: 'Dots',
+    NotePaper.grid: 'Grid',
+    NotePaper.margin: 'Margin',
+  };
+
+  Widget _sectionLabel(String text) => Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Text(text,
+            style: NotallyType.label.copyWith(color: NotallyColors.textMuted)),
+      );
+
+  /// Paper style tiles, each previewing the style on the color being picked.
+  Widget _paperRow() {
+    final hex = _gradient ? _stops[_activeStop] : hexFromColor(_pickerColor);
+    final ink = NoteTextColors.forBackground(hex).primary;
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        for (final MapEntry(key: paper, value: label) in _paperLabels.entries)
+          Flexible(
+            child: Semantics(
+              button: true,
+              selected: paper == _paper,
+              label: '$label paper',
+              excludeSemantics: true,
+              child: InkWell(
+                onTap: () => setState(() => _paper = paper),
+                borderRadius: BorderRadius.circular(NotallyRadius.sm),
+                child: Padding(
+                  padding: const EdgeInsets.all(2),
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    AnimatedContainer(
+                      duration: const Duration(milliseconds: 150),
+                      width: 44,
+                      height: 44,
+                      clipBehavior: Clip.antiAlias,
+                      decoration: BoxDecoration(
+                        color: noteDisplayColor(hex),
+                        borderRadius: BorderRadius.circular(NotallyRadius.sm),
+                        border: Border.all(
+                          color: paper == _paper
+                              ? NotallyColors.accent
+                              : NotallyColors.border,
+                          width: paper == _paper ? 2.5 : 1.5,
+                        ),
+                      ),
+                      child: paper == null
+                          ? null
+                          : CustomPaint(
+                              painter: PaperPainter(paper, ink,
+                                  row: 9, top: 3, marginX: 9)),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(label,
+                        overflow: TextOverflow.ellipsis,
+                        style: NotallyType.caption.copyWith(
+                            color: paper == _paper
+                                ? NotallyColors.textBright
+                                : NotallyColors.textFaint)),
+                  ]),
+                ),
+              ),
+            ),
+          ),
       ],
     );
   }

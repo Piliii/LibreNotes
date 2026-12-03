@@ -1566,6 +1566,8 @@ class _NoteListItem extends StatelessWidget {
           ),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(NotallyRadius.md),
+            child: CustomPaint(
+            painter: cardPaperPainter(note, textColors),
             child: Material(
               color: Colors.transparent,
               child: InkWell(
@@ -1636,6 +1638,7 @@ class _NoteListItem extends StatelessWidget {
                   ),
                 ),
               ),
+            ),
             ),
           ),
         ),
@@ -2071,6 +2074,8 @@ class _NoteCardState extends State<_NoteCard>
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(NotallyRadius.md),
+        child: CustomPaint(
+        painter: cardPaperPainter(widget.note, textColors),
         child: Material(
           color: Colors.transparent,
           child: InkWell(
@@ -2158,6 +2163,7 @@ class _NoteCardState extends State<_NoteCard>
               ),
             ),
           ),
+        ),
         ),
       ),
           ),
@@ -2583,3 +2589,13 @@ Route<void> _fadeSlideRoute(Widget page) => PageRouteBuilder<void>(
       transitionDuration: const Duration(milliseconds: 300),
       reverseTransitionDuration: const Duration(milliseconds: 220),
     );
+
+/// A faint, unaligned paper texture for a note card / list row, or null
+/// for plain paper.
+PaperPainter? cardPaperPainter(NoteRow note, NoteTextColors textColors) {
+  final paper = notePaperFrom(note.paper);
+  return paper == null
+      ? null
+      : PaperPainter(paper, textColors.primary,
+          row: 16, top: 4, marginX: 7, strength: 0.7);
+}

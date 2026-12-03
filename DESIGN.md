@@ -111,6 +111,9 @@ Near-black neutrals with one saturated orange.
 ### Note colours
 Seven presets (`#2a2a2a`, `#3d2020`, `#3d3120`, `#263d20`, `#20353d`, `#20273d`, `#2d203d`), plus custom hex and 2–3 stop gradients. Text colour is resolved per note (`NoteTextColors.forBackground`) to hold 4.5:1 contrast.
 
+### Note paper
+Optional notebook paper over the note colour: Lines, Dots, Grid, Margin (`PaperPainter`, `theme.dart`). Ink is the note's own text tone at low alpha (lines 14%, dots 32%), the margin a soft red; cards draw it fainter. Rows are one body line (`paperRowHeight`, 24px at 1×), and on paper every line in Edit and Preview is exactly one row, so headings use the smaller `kPaperHeadingSizes`.
+
 ### Light theme
 Same roles, daylight values (`NotallyPalette.light` in `theme.dart`): background #f4f4f2, sidebar #fbfbfa, card #ffffff, active #e6e6e3, hairline #dededb, text #242424 / #000000 / #5e5e5e / #6b6b6b, danger #c62828. Orange is unchanged. Note presets keep their stored dark hex (so they sync unchanged) and display as pastel stand-ins; custom colours render as-is. Chosen via the overflow menu (System → Light → Dark), stored locally as `pref.theme`.
 

@@ -42,6 +42,9 @@ class NoteRow {
   List<String> get tags =>
       (extra['tags'] as List?)?.whereType<String>().toList() ?? const [];
 
+  /// Notebook paper style name ('' = plain); see `NotePaper` in theme.dart.
+  String get paper => extra['paper'] as String? ?? '';
+
   const NoteRow({
     required this.id,
     required this.title,
@@ -505,6 +508,10 @@ class NotesRepository {
   /// Replaces a note's tags; see [normaliseTags].
   Future<void> setTags(String id, Iterable<String> tags) =>
       _setExtra(id, 'tags', normaliseTags(tags));
+
+  /// Sets a note's paper style by name ('' = plain).
+  Future<void> setPaper(String id, String paper) =>
+      _setExtra(id, 'paper', paper);
 
   /// Re-encrypts the content blob with [key] set (or removed when empty).
   /// Like pin/color, this doesn't bump updatedAt, so it doesn't reorder.

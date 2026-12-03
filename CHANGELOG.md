@@ -13,7 +13,16 @@ plain semver-ish tags (`vX.Y.Z`).
 - Note colour picker: the preset colours stay on one row on phones instead
   of leaving the last one alone on a second line.
 
+### Changed
+- The note toolbar is down to Edit/Preview and ⋮. Pin, Color & paper,
+  Checklist and Insert image moved into the ⋮ menu.
+
 ### Added
+- Notebook paper: pick Lines, Dots, Grid or Margin (ruled lines with a red
+  margin) under ⋮ → Color & paper. The text sits on the lines in both Edit
+  and Preview, and the lines follow your system font size. On paper,
+  headings are sized to fit one line, like in a notebook. Cards show a faint
+  version. Apps older than this one show the note as plain paper.
 - Import accepts a LibreNotes export `.zip`, restoring notes, folders, tags
   and images in one step.
 

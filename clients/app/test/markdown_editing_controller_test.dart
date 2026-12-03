@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:librenotes/markdown_editing_controller.dart';
+import 'package:librenotes/theme.dart';
 
 void main() {
   testWidgets('spans always concatenate to the exact buffer text', (t) async {
@@ -174,6 +177,87 @@ void main() {
       final c = MarkdownEditingController(text: link);
       c.selection = const TextSelection.collapsed(offset: 5);
       expect(c.selection.baseOffset, 5);
+    });
+  });
+
+  group('paper grid', () {
+    const body = TextStyle(fontSize: 16, height: 1.5);
+
+    testWidgets('every line is one 24px row, headings included',
+        (t) async {
+      late BuildContext ctx;
+      await t.pumpWidget(Builder(builder: (c) {
+        ctx = c;
+        return const SizedBox();
+      }));
+      final c = MarkdownEditingController(
+        text: '# Big title\nbody `code` text\n## Second\n### Third\n'
+            '> quoted *it*\n| a | b |\n```\nfenced\n```\n'
+            '${'a long wrapping line ' * 12}\nend',
+      )..paperGrid = true;
+      final painter = TextPainter(
+        text: c.buildTextSpan(context: ctx, withComposing: false, style: body),
+        textDirection: TextDirection.ltr,
+      )..layout(maxWidth: 2000); // test glyphs are 1em wide
+      final lines = painter.computeLineMetrics();
+      expect(lines.length, greaterThan(11)); // the long line wrapped
+      var top = 0.0;
+      for (final l in lines) {
+        final rows = l.height / 24;
+        expect(rows, closeTo(rows.roundToDouble(), 1e-6), reason: '$l');
+        expect(l.baseline - l.ascent, closeTo(top, 1e-6), reason: '$l');
+        top += l.height;
+      }
+      for (final l in lines) {
+        expect(l.height, closeTo(24, 1e-6), reason: '$l');
+      }
+      painter.dispose();
+    });
+
+    testWidgets('Preview blocks on paper end on whole rows', (t) async {
+      for (final data in [
+        'a\n\nb', 'a\n\n---\n\nb', 'a\n\n```\nx\n```\n\nb',
+        'a\n\n> q\n\nb', '# H\n\n## I\n\nb', '- [ ] t\n- i\n\nb',
+      ]) {
+        await t.pumpWidget(MaterialApp(
+            home: Material(
+                child: MarkdownBody(
+                    data: data,
+                    styleSheet: notallyMarkdownStyle(
+                        paperScaler: TextScaler.noScaling)))));
+        final top = t.getTopLeft(find.byType(MarkdownBody)).dy;
+        final b = t.getRect(find.textContaining('b', findRichText: true).last);
+        expect((b.top - top) % 24, 0, reason: data);
+        expect(b.height, 24, reason: data);
+      }
+    });
+
+    testWidgets('an image is padded to whole rows', (t) async {
+      final c = MarkdownEditingController(
+          text: 'a\n![](attachment:abc)\nb')
+        ..paperGrid = true
+        ..imageEmbed = (_) => const SizedBox(width: 50, height: 50);
+      await t.pumpWidget(MaterialApp(
+        home: Material(
+          child: Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(
+              width: 300,
+              child: TextField(
+                controller: c,
+                maxLines: null,
+                strutStyle: StrutStyle.disabled,
+                style: body,
+                decoration: const InputDecoration.collapsed(hintText: ''),
+              ),
+            ),
+          ),
+        ),
+      ));
+      final editable =
+          t.allRenderObjects.whereType<RenderEditable>().first;
+      // 24 (a) + 72 (50px image → 3 rows) + 24 (b).
+      expect(editable.size.height, closeTo(120, 1e-6));
     });
   });
 }

@@ -62,6 +62,124 @@ BoxDecoration noteBackgroundDecoration(String color) {
   );
 }
 
+/// Notebook paper drawn over a note's color. Stored by [Enum.name] under the
+/// `paper` key of the encrypted payload (see `NoteRow.paper`), not in the
+/// `color` string: older apps would fail to parse an unknown color prefix,
+/// while an unknown payload key is just carried along.
+enum NotePaper { lines, dots, grid, margin }
+
+/// The stored name back to a [NotePaper]; '' or a style this build doesn't
+/// know (written by a newer app) means plain paper.
+NotePaper? notePaperFrom(String name) => NotePaper.values.asNameMap()[name];
+
+/// Height of one paper row in the editor: one body line (16px × 1.5) at the
+/// OS text scale, so the ruling follows the text when fonts are enlarged.
+double paperRowHeight(TextScaler scaler) => scaler.scale(16) * 1.5;
+
+/// H1–H6 sizes on paper: like writing in a notebook, a heading fits one
+/// ruled row (weight carries the hierarchy), so no ruling runs through it.
+const kPaperHeadingSizes = [22.0, 20.0, 18.0, 16.0, 16.0, 16.0];
+
+/// A horizontal rule exactly one paper row tall, the line across its middle,
+/// so a `---` in Preview doesn't push the text below off the ruling.
+class _RowRule extends Decoration {
+  const _RowRule(this.row, this.color);
+  final double row;
+  final Color color;
+
+  @override
+  EdgeInsetsGeometry get padding => EdgeInsets.only(top: row);
+
+  @override
+  BoxPainter createBoxPainter([VoidCallback? onChanged]) => _RowRulePainter(this);
+}
+
+class _RowRulePainter extends BoxPainter {
+  _RowRulePainter(this.rule);
+  final _RowRule rule;
+
+  @override
+  void paint(Canvas canvas, Offset offset, ImageConfiguration config) {
+    final y = offset.dy + rule.row / 2;
+    canvas.drawLine(Offset(offset.dx, y),
+        Offset(offset.dx + (config.size?.width ?? 0), y),
+        Paint()..color = rule.color..strokeWidth = 1);
+  }
+}
+
+/// Paints [paper] in [ink] (the note's text tone, faded here). Rows are
+/// [row] tall, the first starting at [top] and moving up as [scroll] scrolls,
+/// so ruled lines stay under the text. [bleed] extends the pattern into the
+/// side gutters; the margin line sits at [marginX] (negative = in the left
+/// gutter). [strength] scales the ink, lower for small card previews.
+class PaperPainter extends CustomPainter {
+  PaperPainter(
+    this.paper,
+    this.ink, {
+    required this.row,
+    this.top = 0,
+    this.scroll,
+    this.bleed = 0,
+    this.marginX = 8,
+    this.strength = 1,
+  }) : super(repaint: scroll);
+
+  final NotePaper paper;
+  final Color ink;
+  final double row, top, bleed, marginX, strength;
+  final ScrollController? scroll;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final origin =
+        top - (scroll != null && scroll!.hasClients ? scroll!.offset : 0);
+    final line = Paint()
+      ..color = ink.withValues(alpha: 0.14 * strength)
+      ..strokeWidth = 1;
+    final left = -bleed, right = size.width + bleed;
+    // Columns line up with the text's left edge (x = 0).
+    final firstCol = (left / row).ceil();
+    var y = origin + ((-origin) / row).floor() * row;
+    for (; y <= size.height; y += row) {
+      if (y < 0) continue;
+      final ly = y - 0.5; // ruling sits on the bottom edge of each row
+      if (paper == NotePaper.dots) {
+        final dot = Paint()..color = ink.withValues(alpha: 0.32 * strength);
+        for (var x = firstCol * row; x <= right; x += row) {
+          canvas.drawCircle(Offset(x, ly), 1.1, dot);
+        }
+      } else {
+        canvas.drawLine(Offset(left, ly), Offset(right, ly), line);
+      }
+    }
+    if (paper == NotePaper.grid) {
+      for (var x = firstCol * row; x <= right; x += row) {
+        canvas.drawLine(Offset(x, 0), Offset(x, size.height), line);
+      }
+    }
+    if (paper == NotePaper.margin) {
+      canvas.drawLine(
+        Offset(marginX, 0),
+        Offset(marginX, size.height),
+        Paint()
+          ..color = const Color(0xFFE57373).withValues(alpha: 0.55 * strength)
+          ..strokeWidth = 1.2,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(PaperPainter old) =>
+      old.paper != paper ||
+      old.ink != ink ||
+      old.row != row ||
+      old.top != top ||
+      old.scroll != scroll ||
+      old.bleed != bleed ||
+      old.marginX != marginX ||
+      old.strength != strength;
+}
+
 /// One full set of surface/text tones. [dark] is the original prototype's
 /// palette; [light] is its daylight counterpart (same roles, same orange).
 class NotallyPalette {
@@ -352,23 +470,38 @@ TextStyle get kNoteBodyStyle =>
 /// [colors] lets callers rendering on top of a note's own custom/gradient
 /// background (see [NoteTextColors]) swap in a readable tone set instead of
 /// the default dark-background tones.
-MarkdownStyleSheet notallyMarkdownStyle({NoteTextColors? colors}) {
+///
+/// With [paperScaler] (the note is on paper), every line and block gap is
+/// one [paperRowHeight] so the text sits on the ruling like it does in Edit.
+/// Tables and images keep their own heights and can shift what follows.
+MarkdownStyleSheet notallyMarkdownStyle(
+    {NoteTextColors? colors, TextScaler? paperScaler}) {
   final c = colors ?? NoteTextColors.forBackground(kNoteColorHexes.first);
-  final body = TextStyle(color: c.primary, fontSize: 16, height: 1.5);
-  TextStyle heading(double size) => TextStyle(
-        color: c.bright,
-        fontSize: size,
-        fontWeight: FontWeight.w600,
-        height: 1.3,
-      );
+  final row = paperScaler == null ? null : paperRowHeight(paperScaler);
+  // Line height for [size]: one paper row, or the usual multiplier.
+  double lh(double size, double normal) =>
+      row == null ? normal : row / paperScaler!.scale(size);
+  final body = TextStyle(color: c.primary, fontSize: 16, height: lh(16, 1.5));
+  const sizes = [28.0, 24.0, 20.0, 18.0, 16.0, 16.0];
+  TextStyle heading(int level) {
+    final size = (row == null ? sizes : kPaperHeadingSizes)[level - 1];
+    return TextStyle(
+      color: c.bright,
+      fontSize: size,
+      fontWeight: row == null ? FontWeight.w600 : FontWeight.w700,
+      height: lh(size, 1.3),
+    );
+  }
+
   return MarkdownStyleSheet(
     p: body,
-    h1: heading(28),
-    h2: heading(24),
-    h3: heading(20),
-    h4: heading(18),
-    h5: heading(16),
-    h6: heading(16),
+    h1: heading(1),
+    h2: heading(2),
+    h3: heading(3),
+    h4: heading(4),
+    h5: heading(5),
+    h6: heading(6),
+    blockSpacing: row,
     listBullet: body,
     checkbox: body,
     strong: TextStyle(color: c.bright, fontWeight: FontWeight.w700),
@@ -379,19 +512,28 @@ MarkdownStyleSheet notallyMarkdownStyle({NoteTextColors? colors}) {
       backgroundColor: c.primary.withValues(alpha: 0.08),
       fontFamily: 'monospace',
       fontSize: 14,
+      height: lh(14, 1.2),
     ),
     codeblockDecoration: BoxDecoration(
       color: c.primary.withValues(alpha: 0.08),
       borderRadius: BorderRadius.circular(8),
     ),
-    codeblockPadding: const EdgeInsets.all(12),
-    blockquote: TextStyle(color: c.muted),
+    codeblockPadding: row == null
+        ? const EdgeInsets.all(12)
+        : EdgeInsets.symmetric(horizontal: 12, vertical: row / 2),
+    // On paper a quote takes the body size, so its lines stay one row.
+    blockquote: row == null
+        ? TextStyle(color: c.muted)
+        : body.copyWith(color: c.muted),
     blockquoteDecoration: const BoxDecoration(
       border: Border(left: BorderSide(color: NotallyColors.accent, width: 3)),
     ),
     blockquotePadding: const EdgeInsets.only(left: 12),
-    horizontalRuleDecoration: BoxDecoration(
-      border: Border(top: BorderSide(color: c.faint.withValues(alpha: 0.4))),
-    ),
+    horizontalRuleDecoration: row != null
+        ? _RowRule(row, c.faint.withValues(alpha: 0.6))
+        : BoxDecoration(
+            border:
+                Border(top: BorderSide(color: c.faint.withValues(alpha: 0.4))),
+          ),
   );
 }

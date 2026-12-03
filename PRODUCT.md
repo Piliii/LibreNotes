@@ -24,7 +24,7 @@ One Flutter/Dart codebase ships to native Android, native Linux and Windows desk
 
 ## Capabilities and Constraints
 
-- Notes are markdown text with optional title, pin, archive, trash, per-note solid or gradient colour, self-destruct expiry, bulk actions and a global quick-capture hotkey on Linux.
+- Notes are markdown text with optional title, pin, archive, trash, per-note solid or gradient colour, notebook paper (lines, dots, grid, margin) aligned to the text, self-destruct expiry, bulk actions and a global quick-capture hotkey on Linux.
 - Mobile cards show body preview only when there is no title; title plus body when a title exists.
 - Crypto stays on the client; the server never sees content or keys.
 - Flutter only, no new dependencies for UI work, no Electron.

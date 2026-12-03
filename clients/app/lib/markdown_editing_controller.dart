@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
 import 'format.dart';
@@ -22,6 +23,13 @@ class MarkdownEditingController extends TextEditingController {
   /// concatenate to exactly [text]), the caret can't stop inside it, and one
   /// Backspace/Delete removes the whole link. See [_guardEmbeds].
   Widget Function(String id)? imageEmbed;
+
+  /// Snap every line to the notebook-paper grid ([paperRowHeight]): each
+  /// line is one row (headings use the smaller [kPaperHeadingSizes]) and
+  /// images are padded to whole rows, so ruled lines stay under the text.
+  /// Set before the field rebuilds; it only changes sizes and line heights.
+  bool paperGrid = false;
+  double _row = 24; // paper row height for the current build
 
   @override
   set value(TextEditingValue newValue) {
@@ -165,6 +173,9 @@ class MarkdownEditingController extends TextEditingController {
     required bool withComposing,
   }) {
     final base = style ?? const TextStyle();
+    final scaler =
+        MediaQuery.maybeTextScalerOf(context) ?? TextScaler.noScaling;
+    _row = paperRowHeight(scaler);
     final lines = text.split('\n');
     final spans = <InlineSpan>[];
     String? fence; // the marker that opened the current code block
@@ -181,7 +192,29 @@ class MarkdownEditingController extends TextEditingController {
       }
       if (i != lines.length - 1) spans.add(TextSpan(text: '\n', style: base));
     }
-    return TextSpan(style: base, children: spans);
+    final root = TextSpan(style: base, children: spans);
+    return paperGrid ? _onGrid(root, scaler, _row) as TextSpan : root;
+  }
+
+  /// Gives [span] (and its children) an explicit line height of a whole
+  /// number of [row]s. Unlike a forced strut, an explicit height also holds
+  /// for emoji/fallback glyphs, whose run height is
+  /// fitted to fontSize × height. The zero-size hidden image-link text is
+  /// left alone so it can't stretch its line.
+  static InlineSpan _onGrid(InlineSpan span, TextScaler scaler, double row) {
+    if (span is! TextSpan) return span;
+    final size = span.style?.fontSize ?? 16;
+    if (size < 1) return span;
+    final scaled = scaler.scale(size);
+    // Rows the glyphs need (paper headings are sized to fit one), minus
+    // float noise; only an oversized span takes more than one.
+    final rows = (scaled / row - 0.01).ceil().clamp(1, 1 << 10);
+    return TextSpan(
+      text: span.text,
+      style: (span.style ?? const TextStyle())
+          .copyWith(height: rows * row / scaled),
+      children: span.children?.map((c) => _onGrid(c, scaler, row)).toList(),
+    );
   }
 
   TextStyle _faded(TextStyle base) =>
@@ -201,7 +234,8 @@ class MarkdownEditingController extends TextEditingController {
     final heading = _heading.firstMatch(line);
     if (heading != null) {
       final h = base.copyWith(
-        fontSize: _headingSizes[heading.group(1)!.length - 1],
+        fontSize: (paperGrid ? kPaperHeadingSizes : _headingSizes)[
+            heading.group(1)!.length - 1],
         fontWeight: FontWeight.w700,
       );
       return [
@@ -285,7 +319,11 @@ class MarkdownEditingController extends TextEditingController {
           flush();
           spans.add(WidgetSpan(
             alignment: PlaceholderAlignment.bottom,
-            child: imageEmbed!(m.group(1)!),
+            child: paperGrid
+                ? _SnapToRows(
+                    row: _row,
+                    child: imageEmbed!(m.group(1)!))
+                : imageEmbed!(m.group(1)!),
           ));
           spans.add(TextSpan(
             text: m.group(0)!.substring(1),
@@ -361,6 +399,47 @@ class MarkdownEditingController extends TextEditingController {
 }
 
 enum _Kind { code, link, bold, strike, mark, italic }
+
+/// Pads its child's height up to a whole number of [row]s (content stays at
+/// the top), so an image keeps the lines below it on the paper grid.
+class _SnapToRows extends SingleChildRenderObjectWidget {
+  const _SnapToRows({required this.row, super.child});
+  final double row;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderSnap(row);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderSnap r) => r.row = row;
+}
+
+class _RenderSnap extends RenderProxyBox {
+  _RenderSnap(this._row);
+  double _row;
+  set row(double v) {
+    if (v == _row) return;
+    _row = v;
+    markNeedsLayout();
+  }
+
+  Size _snap(BoxConstraints c, Size child) => c.constrain(
+      Size(child.width, ((child.height / _row) - 0.01).ceil() * _row));
+
+  @override
+  Size computeDryLayout(BoxConstraints constraints) => child == null
+      ? constraints.smallest
+      : _snap(constraints, child!.getDryLayout(constraints));
+
+  @override
+  void performLayout() {
+    if (child == null) {
+      size = constraints.smallest;
+      return;
+    }
+    child!.layout(constraints, parentUsesSize: true);
+    size = _snap(constraints, child!.size);
+  }
+}
 
 /// Offset of the state character (the space or `x` inside the brackets) of
 /// every task item in [text], in document order. Fenced code is skipped and
