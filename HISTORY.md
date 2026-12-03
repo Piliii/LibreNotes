@@ -523,7 +523,7 @@ Completed work and the reasoning behind it. Planned work is not tracked in this 
       Color & paper, Checklist and Insert image moved into ⋮.
 
 29. **librenotes-cli (`lnotes`) v1: read-only terminal access** — DONE
-    (unreleased, after v1.7.5):
+    (ships in v1.7.5):
     - `cli/` is a plain Dart program (`dart compile exe`, like the server):
       `list`, `show <id-prefix|title>`, `search`, with `--json` and
       `--folder/--tag/--archived/--trash/--all` filters. Read-only by design:
