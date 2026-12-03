@@ -40,3 +40,5 @@ notally.sqlite
 # local scratch todo
 todo.md
 todo-images/
+# local APK build/install helper
+/run.sh
