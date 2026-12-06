@@ -356,6 +356,30 @@ void main() {
       expect(n.tags, isEmpty);
       expect((n.paper, n.dirty), ('lines', false));
     });
+
+    test('a 1.7.x app removing a tag from its own note is not undone',
+        () async {
+      // Written by a 1.7.0–1.7.4 app: tags, but no marker anywhere.
+      Future<void> push(Map<String, dynamic> p, int baseRev) async {
+        final api = SyncApi(baseUrl: baseUrl, token: token);
+        final enc = await dev1.repo.crypto.encrypt(p);
+        await api.push('n17', PushRequest(
+            ciphertext: enc.ciphertext, nonce: enc.nonce, baseRev: baseRev));
+        api.close();
+      }
+
+      final base = {'title': 'Old', 'body': 'x', 'pinned': false,
+          'color': '#2a2a2a', 'archived': false};
+      await push({...base, 'tags': ['a']}, 0);
+      await dev1.sync.syncNow();
+      expect((await dev1.repo.getNote('n17'))!.tags, ['a']);
+
+      await push(base, 1); // that app clears the tags
+      await dev1.sync.syncNow();
+      final n = (await dev1.repo.getNote('n17'))!;
+      expect(n.tags, isEmpty);
+      expect(n.dirty, isFalse);
+    });
   });
 
   test('an image travels encrypted; purging its note removes it from the '

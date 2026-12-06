@@ -7,6 +7,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../data/notes_repository.dart';
+import '../image_prep.dart';
 import '../theme.dart';
 
 /// Manual, opt-in interop with the outside world — an explicit crypto
@@ -231,9 +232,18 @@ class _ImportExportPageState extends State<ImportExportPage> {
     for (final m in _exportedImageLink.allMatches(body).toList()) {
       final name = m.group(1)!;
       final bytes = zipFiles?['attachments/$name'];
-      if (bytes == null) continue;
-      final ext = name.contains('.') ? name.split('.').last : 'bin';
-      final newId = await widget.repo.addImage(id, bytes, ext);
+      // Already replaced (same image linked twice) or not in the zip.
+      if (bytes == null || !body.contains(m.group(0)!)) continue;
+      // Same checks as any other way in (size cap, metadata stripped, real
+      // image): a zip can be edited, and one oversized blob would make the
+      // server refuse it on every sync.
+      final PreparedImage img;
+      try {
+        img = await prepareImage(bytes);
+      } on ImagePrepException {
+        continue; // the link stays as text
+      }
+      final newId = await widget.repo.addImage(id, img.bytes, img.ext);
       body = body.replaceAll(m.group(0)!, '](attachment:$newId)');
     }
     await widget.repo.updateContent(id, title: title, body: body);

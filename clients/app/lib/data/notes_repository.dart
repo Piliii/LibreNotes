@@ -386,6 +386,16 @@ class NotesRepository {
       _crypto.encrypt(
           {...extra, kPayloadFormatKey: 2, 'title': title, 'body': body});
 
+  /// A server copy is stored as received: adding the marker here would make
+  /// a 1.7.0–1.7.4 app's later removal of a folder/tag look like an old
+  /// app's drop, and `SyncService` would undo it.
+  Future<({Uint8List ciphertext, Uint8List nonce})> _encryptRemote(
+    String title,
+    String body,
+    Map<String, dynamic> extra,
+  ) =>
+      _crypto.encrypt({...extra, 'title': title, 'body': body});
+
   /// All non-deleted notes (active + archived), for one-shot bulk export.
   /// Trashed notes are excluded — exporting content on its way out feels
   /// wrong as a default.
@@ -742,7 +752,7 @@ class NotesRepository {
     Map<String, dynamic> extra = const {},
     bool dirty = false,
   }) async {
-    final enc = await _encryptContent(title, body, extra);
+    final enc = await _encryptRemote(title, body, extra);
     await _db.into(_db.notes).insertOnConflictUpdate(
           NotesCompanion.insert(
             id: id,

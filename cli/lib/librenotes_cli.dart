@@ -128,13 +128,16 @@ Future<List<int>> readKeyFromKeyring() async {
       'keyring is unlocked.',
     );
   }
-  final dek = (jsonDecode(out) as Map)['ks.rawDek'];
-  if (dek is! String) {
-    throw CliError(
-      'The keyring has no LibreNotes note key yet. Open the app once.',
-    );
+  final Object? dek;
+  try {
+    dek = (jsonDecode(out) as Map)['ks.rawDek'];
+    if (dek is String) return base64Decode(dek);
+  } catch (_) {
+    throw CliError("The LibreNotes entry in the system keyring is damaged.");
   }
-  return base64Decode(dek);
+  throw CliError(
+    'The keyring has no LibreNotes note key yet. Open the app once.',
+  );
 }
 
 /// Every note that isn't permanently deleted. Expired self-destruct notes

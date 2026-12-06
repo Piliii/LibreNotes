@@ -20,5 +20,8 @@ Future<void> main(List<String> args) async {
     }
     throw StateError('SQLite not found: install libsqlite3.');
   });
+  // `lnotes list | head` closes the pipe early: stop quietly, like other
+  // Unix tools, instead of dying with a broken-pipe stack trace.
+  stdout.done.catchError((_) => exit(0));
   exitCode = await run(args, out: stdout.writeln, err: stderr.writeln);
 }
