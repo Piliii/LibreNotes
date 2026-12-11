@@ -1,5 +1,4 @@
 {
-  "git": { "deploymentEnabled": false },
   "redirects": [
     {
       "source": "/dl/server",
