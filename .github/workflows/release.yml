@@ -82,6 +82,40 @@ jobs:
           name: android-apk
           path: LibreNotes-*-android-arm64.apk
 
+      # Google Play: the .aab is signed with the upload key above; Play
+      # re-signs it with its own app signing key. Release notes come from the
+      # F-Droid changelog (changelogs/<versionCode>.txt); the store listing
+      # itself is left to Play Console. Tags only, and skipped without the
+      # service-account secret (forks).
+      - uses: ruby/setup-ruby@v1
+        if: startsWith(github.ref, 'refs/tags/v')
+        with:
+          ruby-version: '3.3'
+
+      - name: Publish to Google Play
+        if: startsWith(github.ref, 'refs/tags/v')
+        working-directory: clients/app
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: |
+          if [ -z "$PLAY_SERVICE_ACCOUNT_JSON" ]; then
+            echo "No Play service account secret configured; skipping."
+            exit 0
+          fi
+          flutter build appbundle --release --target-platform android-arm64
+          echo "$PLAY_SERVICE_ACCOUNT_JSON" > "$RUNNER_TEMP/play.json"
+          gem install fastlane --no-document
+          fastlane supply \
+            --package_name dev.librenotes.app \
+            --json_key "$RUNNER_TEMP/play.json" \
+            --aab build/app/outputs/bundle/release/app-release.aab \
+            --track production \
+            --metadata_path fastlane/metadata/android \
+            --skip_upload_metadata true \
+            --skip_upload_images true \
+            --skip_upload_screenshots true \
+            --skip_upload_apk true
+
   # ── Linux client (AppImage + tarball + .deb + .rpm) ─────────────────────────
   build-linux-client:
     needs: check-version
