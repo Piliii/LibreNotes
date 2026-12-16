@@ -39,7 +39,10 @@ const jsonLd = {
   isAccessibleForFree: true,
   offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
   downloadUrl: "https://f-droid.org/packages/dev.librenotes.app/",
-  sameAs: ["https://github.com/Piliii/LibreNotes"],
+  sameAs: [
+    "https://github.com/Piliii/LibreNotes",
+    "https://play.google.com/store/apps/details?id=dev.librenotes.app",
+  ],
 };
 
 export default function RootLayout({ children }) {

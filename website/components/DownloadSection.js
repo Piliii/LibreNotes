@@ -4,6 +4,7 @@ import BrandIcon from './BrandIcon';
 
 const GH_RELEASE = 'https://github.com/Piliii/LibreNotes/releases/latest';
 const FDROID_URL = 'https://f-droid.org/en/packages/dev.librenotes.app/';
+const PLAY_URL = 'https://play.google.com/store/apps/details?id=dev.librenotes.app';
 const AUR_URL = 'https://aur.archlinux.org/packages/librenotes-bin';
 
 const LINUX_OPTIONS = [
@@ -183,12 +184,10 @@ export default function DownloadSection() {
                 description="Official F-Droid repo."
                 icon={<BrandIcon icon={siFdroid} size={20} />}
               />
-              {/* TODO: point href at the Play listing and drop the badge once it's live. */}
               <DownloadCard
-                href={GH_RELEASE}
+                href={PLAY_URL}
                 label="Google Play"
                 description="Official Play Store listing."
-                comingSoon
                 icon={<BrandIcon icon={siGoogleplay} size={20} />}
               />
               <DownloadCard

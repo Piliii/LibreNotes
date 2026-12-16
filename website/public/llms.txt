@@ -19,4 +19,5 @@ LibreNotes works fully on its own. To use the same notes on several devices, run
 - [Changelog](https://librenotes.ayopili.com/changelog)
 - [Privacy policy](https://librenotes.ayopili.com/privacy)
 - [F-Droid](https://f-droid.org/packages/dev.librenotes.app/)
+- [Google Play](https://play.google.com/store/apps/details?id=dev.librenotes.app)
 - [Sync server Docker image](https://github.com/Piliii/LibreNotes/pkgs/container/librenotes-server)

@@ -1,6 +1,7 @@
 const LINKS = [
   { label: 'GitHub', href: 'https://github.com/Piliii/LibreNotes', external: true },
   { label: 'F-Droid', href: 'https://f-droid.org/en/packages/dev.librenotes.app/', external: true },
+  { label: 'Google Play', href: 'https://play.google.com/store/apps/details?id=dev.librenotes.app', external: true },
   { label: 'AUR', href: 'https://aur.archlinux.org/packages/librenotes-bin', external: true },
   { label: 'Docker', href: 'https://github.com/Piliii/LibreNotes/pkgs/container/librenotes-server', external: true },
   { label: 'License', href: 'https://github.com/Piliii/LibreNotes/blob/main/LICENSE', external: true },

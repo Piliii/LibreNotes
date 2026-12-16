@@ -16,7 +16,7 @@
 
 <p align="center">
   <a href="https://f-droid.org/packages/dev.librenotes.app/"><img src="https://fdroid.gitlab.io/artwork/badge/get-it-on.png" alt="Get it on F-Droid" height="60"/></a>
-  <!--   <a href="https://play.google.com/store/apps/details?id=dev.librenotes.app"><img src="https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png" alt="Get it on Google Play" height="60"/></a>-->
+  <a href="https://play.google.com/store/apps/details?id=dev.librenotes.app"><img src="https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png" alt="Get it on Google Play" height="60"/></a>
 </p>
 
 <p align="center">
@@ -27,10 +27,10 @@
   <a href="CONTRIBUTING.md">Contributing</a>
 </p>
 
-**Platforms:** Android (F-Droid), Linux desktop, Windows desktop
+**Platforms:** Android (F-Droid, Google Play), Linux desktop, Windows desktop
 
-> **Pick one Android source and stay with it.** F-Droid and GitHub Release
-> APKs are signed by different keys, so an update from the other source
+> **Pick one Android source and stay with it.** F-Droid, Google Play and GitHub
+> Release APKs are each signed by a different key, so an update from the other source
 > will not install over your current copy (uninstall + reinstall is the only
 > way to switch). The app shows a one-time note about this on the Sync page.
 

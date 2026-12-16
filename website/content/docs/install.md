@@ -4,9 +4,11 @@
 
 Install from **F-Droid**, which builds and signs the app from source: [LibreNotes on F-Droid](https://f-droid.org/packages/dev.librenotes.app/).
 
+It is also on **Google Play**: [LibreNotes on Google Play](https://play.google.com/store/apps/details?id=dev.librenotes.app).
+
 You can also download the APK from the [GitHub releases page](https://github.com/Piliii/LibreNotes/releases/latest).
 
-> F-Droid and the GitHub APK are signed with different keys, so Android won't update one into the other. To switch, uninstall and reinstall from the source you want. Export your notes first if they aren't synced.
+> F-Droid, Google Play and the GitHub APK are each signed with a different key, so Android won't update one into the other. To switch, uninstall and reinstall from the source you want. Export your notes first if they aren't synced.
 
 ## Linux
 
