@@ -182,6 +182,17 @@ flutter build apk --release --target-platform android-arm64   # release APK (arm
   `https://github.com/Piliii/LibreNotes` (see `git tag` for the current release). Future releases
   need a version bump + tag; F-Droid's server picks up new tags automatically
   and rebuilds (no new MR needed unless the build recipe itself changes).
+- **Google Play status:** LIVE in production since 2026-12-23
+  (`https://play.google.com/store/apps/details?id=dev.librenotes.app`, first
+  release 1.7.5). Play App Signing uses a **Google-generated** app key; the
+  persisted GitHub keystore is only the *upload* key. So Play, F-Droid and
+  GitHub-APK installs are three mutually incompatible signers: switching
+  sources always means uninstall + reinstall (the app's Sync page warns about
+  this via `lib/android/install_source.dart`). `release.yml` builds an `.aab`
+  on `v*` tags and uploads it to the production track with `fastlane supply`
+  (secret `PLAY_SERVICE_ACCOUNT_JSON`), using `changelogs/<versionCode>.txt`
+  as "What's new", so keep those ≤500 chars. Store metadata/screenshots are
+  managed in the Play Console, not uploaded by CI.
 
 ## Status / history
 

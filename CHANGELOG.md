@@ -6,6 +6,15 @@ plain semver-ish tags (`vX.Y.Z`).
 
 ## [Unreleased]
 
+### Added
+- LibreNotes is on Google Play:
+  https://play.google.com/store/apps/details?id=dev.librenotes.app
+
+### Changed
+- Android: the "where you installed from" note under Sync now covers Google
+  Play too. F-Droid, Google Play and the GitHub APK each use a different
+  signing key, so none of them can update an install from another.
+
 ## [1.7.5] — 2026-12-03
 
 ### Fixed

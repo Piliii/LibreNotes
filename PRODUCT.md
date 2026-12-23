@@ -16,7 +16,7 @@ LibreNotes is a personal, cross-device markdown note-taking app with a self-host
 
 ## Positioning
 
-The server is end-to-end-encryption-blind (it stores only ciphertext) and lives on a home LAN, never the public internet. Clients are offline-first, and conflicts are resolved by the user picking the winner rather than auto-merge. No Electron, no trackers, AGPLv3, published on F-Droid.
+The server is end-to-end-encryption-blind (it stores only ciphertext) and lives on a home LAN, never the public internet. Clients are offline-first, and conflicts are resolved by the user picking the winner rather than auto-merge. No Electron, no trackers, AGPLv3, published on F-Droid and Google Play.
 
 ## Operating Context
 

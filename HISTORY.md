@@ -552,3 +552,15 @@ Completed work and the reasoning behind it. Planned work is not tracked in this 
       `/usr/bin/librenotes-cli` and `/usr/bin/lnotes`. Linux only: Windows
       and Android keep the key elsewhere. Planned next versions are remote
       mode (server + passphrase, headless), writing, then export/admin.
+
+30. **Google Play Store submission** — DONE (live 2026-12-23):
+    - 1.7.5 (versionCode 17) went to the production track on 2026-12-17 and
+      was live on 2026-12-23. The bundle for that first upload was built
+      locally with Flutter 3.32.2.
+    - Play App Signing with a Google-generated app key. The item 26 keystore
+      is the upload key only, so a Play install can't take F-Droid or GitHub
+      APK updates, or the reverse. The in-app install-source note
+      (`lib/android/install_source.dart`) now warns Play installs too.
+    - Later releases upload from `release.yml` via `fastlane supply` on tag
+      push. Only the binary and "What's new" are uploaded; the listing text
+      and screenshots are edited in the Play Console.
