@@ -305,7 +305,7 @@ class _VersionLabel extends StatelessWidget {
   }
 }
 
-/// One-time, dismissible heads-up about the F-Droid/GitHub signing split.
+/// One-time, dismissible heads-up about the F-Droid/Play/GitHub signing split.
 /// Android only (renders nothing elsewhere); dismissal is remembered locally.
 class _InstallSourceNote extends StatefulWidget {
   const _InstallSourceNote();
@@ -331,7 +331,7 @@ class _InstallSourceNoteState extends State<_InstallSourceNote> {
       final source = await detectInstallSource();
       if (source == null) return;
       final note = signingSplitNote(source);
-      if (mounted && note != null) setState(() => _note = note);
+      if (mounted) setState(() => _note = note);
     } catch (_) {}
   }
 

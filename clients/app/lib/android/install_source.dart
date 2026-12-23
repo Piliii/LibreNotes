@@ -28,23 +28,18 @@ InstallSource classifyInstaller(String? pkg) {
   }
 }
 
-/// The signing-split warning for [source], or null when there's nothing
-/// useful to say (e.g. Play, which manages its own signing).
-String? signingSplitNote(InstallSource source) {
-  switch (source) {
-    case InstallSource.fdroid:
-      return 'Installed from F-Droid. Updates from GitHub Release APKs '
-          'won’t install over this copy (different signing keys) — keep '
-          'updating through F-Droid.';
-    case InstallSource.other:
-    case InstallSource.unknown:
-      return 'Installed outside F-Droid. If you later switch to the F-Droid '
-          'build (or the reverse), the update won’t install over this copy '
-          'because the signing keys differ — you’d need to uninstall first. '
-          'Pick one source and stay with it.';
-    case InstallSource.play:
-      return null;
-  }
+/// The signing-split warning for [source]. F-Droid, Google Play and the
+/// GitHub APK each use a different signing key, so none updates over another.
+String signingSplitNote(InstallSource source) {
+  final from = switch (source) {
+    InstallSource.fdroid => 'Installed from F-Droid. ',
+    InstallSource.play => 'Installed from Google Play. ',
+    _ => '',
+  };
+  return '${from}F-Droid, Google Play and the GitHub APK are signed with '
+      'different keys, so an update from one won’t install over another — '
+      'switching means uninstalling first (export your notes or sync them '
+      'before you do). Pick one source and stay with it.';
 }
 
 /// Null off Android, where there's no install source to report.

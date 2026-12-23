@@ -11,11 +11,14 @@ void main() {
     expect(classifyInstaller(''), InstallSource.unknown);
   });
 
-  test('signingSplitNote: F-Droid and sideload warn, Play does not', () {
-    expect(signingSplitNote(InstallSource.fdroid), contains('F-Droid'));
-    expect(signingSplitNote(InstallSource.fdroid), contains('GitHub'));
-    expect(signingSplitNote(InstallSource.other), contains('uninstall'));
-    expect(signingSplitNote(InstallSource.unknown), isNotNull);
-    expect(signingSplitNote(InstallSource.play), isNull);
+  test('signingSplitNote warns for every source, naming all three', () {
+    for (final src in InstallSource.values) {
+      final note = signingSplitNote(src);
+      expect(note, contains('F-Droid'));
+      expect(note, contains('Google Play'));
+      expect(note, contains('GitHub'));
+      expect(note, contains('uninstall'));
+    }
+    expect(signingSplitNote(InstallSource.play), startsWith('Installed from Google Play'));
   });
 }
