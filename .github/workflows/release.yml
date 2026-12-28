@@ -105,12 +105,16 @@ jobs:
           flutter build appbundle --release --target-platform android-arm64
           echo "$PLAY_SERVICE_ACCOUNT_JSON" > "$RUNNER_TEMP/play.json"
           gem install fastlane --no-document
+          # The Play listing is en-GB only; Play rejects edits for a language
+          # it has no listing for, so file the en-US notes under en-GB.
+          mkdir -p "$RUNNER_TEMP/meta/en-GB"
+          cp -r fastlane/metadata/android/en-US/changelogs "$RUNNER_TEMP/meta/en-GB/"
           fastlane supply \
             --package_name dev.librenotes.app \
             --json_key "$RUNNER_TEMP/play.json" \
             --aab build/app/outputs/bundle/release/app-release.aab \
             --track production \
-            --metadata_path fastlane/metadata/android \
+            --metadata_path "$RUNNER_TEMP/meta" \
             --skip_upload_metadata true \
             --skip_upload_images true \
             --skip_upload_screenshots true \
