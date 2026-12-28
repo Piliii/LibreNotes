@@ -1,0 +1,38 @@
+name: Play Store screenshots
+
+# Manual only: replaces the phone screenshots on the Google Play listing with
+# the ones in fastlane/metadata. Listing text, icon, feature graphic and
+# releases are left alone.
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.3'
+
+      - name: Upload screenshots
+        working-directory: clients/app
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: |
+          echo "$PLAY_SERVICE_ACCOUNT_JSON" > "$RUNNER_TEMP/play.json"
+          gem install fastlane --no-document
+          fastlane supply \
+            --package_name dev.librenotes.app \
+            --json_key "$RUNNER_TEMP/play.json" \
+            --track production \
+            --metadata_path fastlane/metadata/android \
+            --skip_upload_apk true \
+            --skip_upload_aab true \
+            --skip_upload_metadata true \
+            --skip_upload_changelogs true \
+            --skip_upload_images true
