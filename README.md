@@ -182,3 +182,8 @@ Bug reports, ideas and pull requests are welcome. Start with
 
 AGPLv3 — see [LICENSE](LICENSE). AGPL is intentional: this is a network server
 application.
+
+The phone frame in the store and website screenshots comes from
+[webmobilefirst.com](https://webmobilefirst.com) and is free for commercial
+use. It is third-party artwork, so the AGPL doesn't cover it. This repo is
+public and AGPL, so the frame file itself isn't included here.

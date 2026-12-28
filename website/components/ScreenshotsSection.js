@@ -4,26 +4,28 @@ import { useEffect, useRef, useState } from 'react';
 import { X, ZoomIn, ZoomOut } from 'lucide-react';
 
 const SCREENSHOTS = [
-  { src: '/screenshots/1.jpg', label: 'Notes list', alt: 'LibreNotes on Android: a two-column grid of note cards' },
-  { src: '/screenshots/2.jpg', label: 'Note editor', alt: 'LibreNotes on Android: the note editor with a markdown note open' },
-  { src: '/screenshots/3.jpg', label: 'Sync settings', alt: 'LibreNotes on Android: the sync settings page' },
+  { src: '/screenshots/1-home.jpg', label: 'Notes list', alt: 'Private notes on your own server: a two-column grid of colored note cards on Android' },
+  { src: '/screenshots/2-markdown.jpg', label: 'Note editor', alt: 'Markdown, styled as you type: the note editor in the light theme' },
+  { src: '/screenshots/3-paper.jpg', label: 'Color and paper', alt: 'Give a note its own color and paper: a packing list on green ruled paper' },
+  { src: '/screenshots/4-folders.jpg', label: 'Folders and tags', alt: 'Sort with folders and tags, light or dark: the notes list filtered to one folder' },
+  { src: '/screenshots/5-conflict.jpg', label: 'Resolve conflicts', alt: 'Edited on two devices? You pick: both versions of a note with their differences' },
+  { src: '/screenshots/6-sync.jpg', label: 'Sync settings', alt: 'Encrypted before it leaves your phone: the sync settings page' },
 ];
 
 const MIN_ZOOM = 1;
 const MAX_ZOOM = 4;
 
-function Phone({ src, label, alt, onClick }) {
+function Phone({ src, alt, onClick }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      className="flex flex-col items-center gap-3 shrink-0 group cursor-zoom-in"
+      className="shrink-0 group cursor-zoom-in"
     >
       <div
-        className="overflow-hidden rounded-[2.1rem] border-[5px] transition-transform duration-300 group-hover:scale-[1.03]"
+        className="overflow-hidden rounded-2xl transition-transform duration-300 group-hover:scale-[1.03]"
         style={{
-          borderColor: '#2e2e2e',
-          boxShadow: '0 24px 60px rgba(0,0,0,0.6)',
+          boxShadow: '0 12px 32px rgba(0,0,0,0.4)',
           width: 200,
         }}
       >
@@ -33,12 +35,6 @@ function Phone({ src, label, alt, onClick }) {
           style={{ display: 'block', width: '100%' }}
         />
       </div>
-      <span
-        className="text-xs font-medium transition-colors duration-200 group-hover:text-[#ff6900]"
-        style={{ color: 'var(--text-secondary)' }}
-      >
-        {label}
-      </span>
     </button>
   );
 }
@@ -162,9 +158,8 @@ function ImageViewerModal({ screenshot, onClose }) {
       <div
         ref={containerRef}
         onClick={e => e.stopPropagation()}
-        className="overflow-auto rounded-[1.5rem] border-[5px]"
+        className="overflow-auto rounded-2xl"
         style={{
-          borderColor: '#2e2e2e',
           boxShadow: '0 24px 60px rgba(0,0,0,0.6)',
           maxWidth: '90vw',
           maxHeight: '85vh',
@@ -212,7 +207,7 @@ export default function ScreenshotsSection() {
 
       {/* Scroll container - full bleed so padding doesn't clip the overflow */}
       <div className="overflow-x-auto pb-4">
-        <div className="flex gap-8 sm:gap-12 px-8 sm:justify-center sm:px-0" style={{ width: 'max-content', margin: '0 auto' }}>
+        <div className="flex w-max gap-8 px-8 sm:mx-auto sm:w-auto sm:max-w-3xl sm:flex-wrap sm:justify-center">
           {SCREENSHOTS.map(s => (
             <Phone key={s.src} {...s} onClick={() => setSelected(s)} />
           ))}
