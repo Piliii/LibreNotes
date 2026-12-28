@@ -26,11 +26,25 @@ jobs:
         run: |
           echo "$PLAY_SERVICE_ACCOUNT_JSON" > "$RUNNER_TEMP/play.json"
           gem install fastlane --no-document
+
+          # The Play listing's language isn't the en-US folder F-Droid uses, so
+          # ask Play which one it is and file the screenshots under that.
+          fastlane supply init \
+            --package_name dev.librenotes.app \
+            --json_key "$RUNNER_TEMP/play.json" \
+            --metadata_path "$RUNNER_TEMP/listing"
+          lang=$(ls "$RUNNER_TEMP/listing")
+          echo "Listing language: $lang"
+          [ "$(echo "$lang" | wc -w)" = 1 ] || exit 1
+          mkdir -p "$RUNNER_TEMP/meta/$lang/images"
+          cp -r fastlane/metadata/android/en-US/images/phoneScreenshots \
+            "$RUNNER_TEMP/meta/$lang/images/"
+
           fastlane supply \
             --package_name dev.librenotes.app \
             --json_key "$RUNNER_TEMP/play.json" \
             --track production \
-            --metadata_path fastlane/metadata/android \
+            --metadata_path "$RUNNER_TEMP/meta" \
             --skip_upload_apk true \
             --skip_upload_aab true \
             --skip_upload_metadata true \
