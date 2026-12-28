@@ -191,8 +191,10 @@ flutter build apk --release --target-platform android-arm64   # release APK (arm
   this via `lib/android/install_source.dart`). `release.yml` builds an `.aab`
   on `v*` tags and uploads it to the production track with `fastlane supply`
   (secret `PLAY_SERVICE_ACCOUNT_JSON`), using `changelogs/<versionCode>.txt`
-  as "What's new", so keep those ≤500 chars. Store metadata/screenshots are
-  managed in the Play Console, not uploaded by CI.
+  as "What's new", so keep those ≤500 chars. Store text and
+  graphics are managed in the Play Console; phone screenshots are rendered by
+  `clients/app/tool/play_screenshots.dart` and uploaded by the manual
+  `play-screenshots.yml` workflow (the Play listing's language is en-GB).
 
 ## Status / history
 
