@@ -93,7 +93,7 @@ BEGIN
             VALUE "FileDescription", "LibreNotes" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "LibreNotes" "\0"
-            VALUE "LegalCopyright", "Copyright (C) 2026 LibreNotes. All rights reserved." "\0"
+            VALUE "LegalCopyright", "Copyright (C) 2026-2027 LibreNotes. All rights reserved." "\0"
             VALUE "OriginalFilename", "librenotes.exe" "\0"
             VALUE "ProductName", "LibreNotes" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
