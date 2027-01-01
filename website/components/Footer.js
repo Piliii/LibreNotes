@@ -75,7 +75,7 @@ export default function Footer() {
 
         <div className="mt-10 border-t pt-6" style={{ borderColor: 'var(--border)' }}>
           <p className="text-center text-[11px]" style={{ color: 'var(--text-secondary)', opacity: 0.5 }}>
-            © {new Date().getFullYear()} LibreNotes
+            © LibreNotes contributors · AGPLv3
           </p>
         </div>
       </div>
